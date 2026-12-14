@@ -19,7 +19,7 @@
     "@beadloom/ui": "workspace:*",
     "@shadcn/react": "^0.3.1",
     "i18next": "^25.10.10",
-    "lucide-react": "^0.562.0",
+    "lucide-react": "^1.89.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
