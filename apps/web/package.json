@@ -13,7 +13,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@apeira/core": "^0.0.7",
+    "@apeira/core": "^0.0.8",
     "@beadloom/core": "workspace:*",
     "@beadloom/palettes": "workspace:*",
     "@beadloom/ui": "workspace:*",

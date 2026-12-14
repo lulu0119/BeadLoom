@@ -1,4 +1,14 @@
-import { createAgent, mem, run, tool, type Agent, type AgentEvent, type AgentInput, type Runner } from "@apeira/core";
+import {
+  createAgent,
+  mem,
+  run,
+  tool,
+  type Agent,
+  type AgentEvent,
+  type AgentInput,
+  type Runner,
+  type Tool
+} from "@apeira/core";
 import { chat } from "@apeira/core/chat";
 import {
   bucketFillPattern,
@@ -37,6 +47,13 @@ const paletteCodes = new Set(defaultPalette.map((color) => color.code));
 const COORDINATE_NOTE =
   "Tool coordinates are 0-based {column, row}. The preview image ticks are 1-based (the top-left cell is column 1, row 1).";
 
+const INSTRUCTIONS = `You are a bead-chart drawing agent for BeadLoom (豆织工坊).
+${COORDINATE_NOTE}
+Look at the board, draw with tools, look again, and stop when the chart is good enough.
+Call list_palette for real color codes. Each entry is used or unused on the current board. Never guess codes. Never dump the full grid as JSON.`;
+
+const MAX_AGENT_STEPS = 20;
+
 const cellSchema = z.object({
   column: z.number().int(),
   row: z.number().int(),
@@ -63,12 +80,12 @@ function paletteUsage(pattern: PatternDocument) {
   }));
 }
 
-export async function createChartTools(
+export function createChartTools(
   options: Pick<ChartAgentOptions, "getPattern" | "commitPattern"> & {
     onBoardPreview?: (previewUrl: string, toolCallId: string) => void;
   }
-) {
-  const lookAtBoard = await tool({
+): Tool[] {
+  const lookAtBoard = tool({
     name: "look_at_board",
     description: `${COORDINATE_NOTE} Returns a preview PNG of the bead board (optional crop) plus legend counts. No bead-code glyphs.`,
     parameters: z.object({
@@ -105,7 +122,7 @@ export async function createChartTools(
     }
   });
 
-  const listPalette = await tool({
+  const listPalette = tool({
     name: "list_palette",
     description:
       "List every palette code with its hex and whether it is already used on the current board.",
@@ -113,7 +130,7 @@ export async function createChartTools(
     execute: () => JSON.stringify({ colors: paletteUsage(options.getPattern()) })
   });
 
-  const setCells = await tool({
+  const setCells = tool({
     name: "set_cells",
     description: `${COORDINATE_NOTE} Paint a batch of cells. code is a palette code or null to erase.`,
     parameters: z.object({
@@ -129,7 +146,7 @@ export async function createChartTools(
     }
   });
 
-  const drawLine = await tool({
+  const drawLine = tool({
     name: "draw_line",
     description: `${COORDINATE_NOTE} Draw a straight line of palette code (or null to erase) from start to end.`,
     parameters: z.object({
@@ -152,7 +169,7 @@ export async function createChartTools(
     }
   });
 
-  const fillArea = await tool({
+  const fillArea = tool({
     name: "fill_area",
     description: `${COORDINATE_NOTE} Flood-fill from a cell with a palette code.`,
     parameters: z.object({
@@ -169,26 +186,6 @@ export async function createChartTools(
   });
 
   return [lookAtBoard, listPalette, setCells, drawLine, fillArea];
-}
-
-const INSTRUCTIONS = `You are a bead-chart drawing agent for BeadLoom (豆织工坊).
-${COORDINATE_NOTE}
-Look at the board, draw with tools, look again, and stop when the chart is good enough.
-Call list_palette for real color codes. Each entry is used or unused on the current board. Never guess codes. Never dump the full grid as JSON.`;
-
-const maxAgentSteps = 20;
-
-function stopWhenToolsAreIdle({
-  step,
-  steps
-}: {
-  step: { toolCalls: readonly unknown[] };
-  steps: readonly unknown[];
-}): boolean {
-  if (steps.length > maxAgentSteps) {
-    return true;
-  }
-  return steps.length >= maxAgentSteps && step.toolCalls.length === 0;
 }
 
 function boardPreviewUserInput(previewDataUrls: string[]): AgentInput {
@@ -213,9 +210,25 @@ function withoutDeveloperRole(inputs: readonly AgentInput[]): AgentInput[] {
   );
 }
 
-export async function createChartAgent(options: ChartAgentOptions): Promise<Agent> {
+function createChartFetch(): typeof globalThis.fetch {
+  return async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input instanceof URL ? input : new URL(String(input));
+    const useDevProxy =
+      process.env.NODE_ENV === "development" &&
+      typeof window !== "undefined" &&
+      url.origin !== window.location.origin;
+    if (!useDevProxy) {
+      return globalThis.fetch(url, init);
+    }
+    const headers = new Headers(init?.headers);
+    headers.set("x-llm-target", url.href);
+    return globalThis.fetch(new URL("http://127.0.0.1:8787/"), { ...init, headers });
+  };
+}
+
+export function createChartAgent(options: ChartAgentOptions): Agent {
   const pendingBoardPreviews: string[] = [];
-  const tools = await createChartTools({
+  const tools = createChartTools({
     getPattern: options.getPattern,
     commitPattern: options.commitPattern,
     onBoardPreview: (previewUrl, toolCallId) => {
@@ -223,7 +236,9 @@ export async function createChartAgent(options: ChartAgentOptions): Promise<Agen
       options.onBoardPreview?.(previewUrl, toolCallId);
     }
   });
-  const normalizedBaseURL = options.llm.baseURL.endsWith("/") ? options.llm.baseURL : `${options.llm.baseURL}/`;
+  const normalizedBaseURL = options.llm.baseURL.endsWith("/")
+    ? options.llm.baseURL
+    : `${options.llm.baseURL}/`;
   const innerRunner =
     options.runner ??
     chat({
@@ -232,68 +247,44 @@ export async function createChartAgent(options: ChartAgentOptions): Promise<Agen
       headers: {
         "x-opencode-session": crypto.randomUUID()
       },
-      fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = input instanceof URL ? input : new URL(String(input));
-        const useDevProxy =
-          process.env.NODE_ENV === "development" &&
-          typeof window !== "undefined" &&
-          url.origin !== window.location.origin;
-        const requestUrl = useDevProxy ? new URL("http://127.0.0.1:8787/") : url;
-        const requestInit = useDevProxy
-          ? {
-              ...init,
-              headers: (() => {
-                const headers = new Headers(init?.headers);
-                headers.set("x-llm-target", url.href);
-                return headers;
-              })()
-            }
-          : init;
-        return globalThis.fetch(requestUrl, requestInit);
-      },
-      model: options.llm.model,
-      stopWhen: stopWhenToolsAreIdle
+      fetch: createChartFetch(),
+      model: options.llm.model
     });
-
   const runner: Runner = async (context) => {
-    void logTurnInput(context.turnId, {
+    if (context.stepNumber >= MAX_AGENT_STEPS) {
+      return { output: [], toolCalls: [] };
+    }
+    if (context.stepNumber === 0) {
+      pendingBoardPreviews.length = 0;
+    }
+    const sanitizedInput = withoutDeveloperRole(context.input);
+    if (context.stepNumber === 0) {
+      void logTurnInput(context.turnId, {
+        model: options.llm.model,
+        baseURL: normalizedBaseURL,
+        tools: context.tools.map((entry) => ({
+          name: entry.function.name,
+          description: entry.function.description ?? null
+        })),
+        summary: summarizeAgentInput(sanitizedInput)
+      });
+    }
+    const previewDataUrls = pendingBoardPreviews.splice(0);
+    const stepInput =
+      previewDataUrls.length === 0
+        ? sanitizedInput
+        : [...sanitizedInput, boardPreviewUserInput(previewDataUrls)];
+    void logStepRequest({
+      turnId: context.turnId,
+      stepNumber: context.stepNumber,
       model: options.llm.model,
       baseURL: normalizedBaseURL,
-      tools: context.tools.map((tool) => ({
-        name: tool.function.name,
-        description: tool.function.description ?? null
-      })),
-      summary: summarizeAgentInput(context.input)
+      injectedPreviewCount: previewDataUrls.length,
+      messages: toLoggedMessages(context.instructions, stepInput)
     });
     return innerRunner({
       ...context,
-      input: withoutDeveloperRole(context.input),
-      prepareStep: async (step) => {
-        const previewDataUrls = pendingBoardPreviews.splice(0);
-        const sanitizedStepInput = withoutDeveloperRole(step.input);
-        const input =
-          previewDataUrls.length === 0
-            ? sanitizedStepInput
-            : [...sanitizedStepInput, boardPreviewUserInput(previewDataUrls)];
-        void logStepRequest({
-          turnId: context.turnId,
-          stepNumber: step.stepNumber,
-          model: options.llm.model,
-          baseURL: normalizedBaseURL,
-          injectedPreviewCount: previewDataUrls.length,
-          messages: toLoggedMessages(
-            context.instructions,
-            previewDataUrls.length === 0 ? step.input : input
-          )
-        });
-        if (context.prepareStep != null) {
-          return context.prepareStep({ ...step, input });
-        }
-        if (previewDataUrls.length === 0) {
-          return {};
-        }
-        return { input };
-      }
+      input: stepInput
     });
   };
 
@@ -305,7 +296,11 @@ export async function createChartAgent(options: ChartAgentOptions): Promise<Agen
   });
 }
 
-export async function consumeAgentRun(agent: Agent, input: AgentInput, onEvent: (event: AgentEvent) => void): Promise<void> {
+export async function consumeAgentRun(
+  agent: Agent,
+  input: AgentInput,
+  onEvent: (event: AgentEvent) => void
+): Promise<void> {
   const stream = run(agent, input);
   const reader = stream.getReader();
   try {

@@ -90,7 +90,7 @@ export const createChatSlice: StateCreator<
     if (agent !== null) {
       return agent;
     }
-    const created = await createChartAgent({
+    const created = createChartAgent({
       getPattern: () => selectActivePattern(get()) ?? createBlankPattern(DEFAULT_CHART_SIZE, DEFAULT_CHART_SIZE),
       commitPattern: (next) => {
         get().persistPattern(next);
