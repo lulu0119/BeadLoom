@@ -46,7 +46,6 @@ beforeEach(() => {
   resetAppStore();
   localStorage.removeItem(PATTERN_LIBRARY_STORAGE_KEY);
   localStorage.removeItem(LLM_SETTINGS_STORAGE_KEY);
-  vi.clearAllMocks();
 });
 
 afterEach(() => {
