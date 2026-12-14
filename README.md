@@ -24,6 +24,8 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-ready-3178c6" />
 </p>
 
+![BeadLoom editor showing a 32×32 sunset lake pattern, color palette, and chat panel](./docs/screenshots/editor-en.png)
+
 ## What Is BeadLoom?
 
 BeadLoom (豆织工坊) is an agent-first bead-chart editor. You land on a 32×32 board with chat already open. Type what to draw, or drop a photo onto the composer — the agent paints with the same tools as the human HUD.
