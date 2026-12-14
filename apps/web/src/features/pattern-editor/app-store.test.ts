@@ -246,7 +246,7 @@ describe("chat actions", () => {
   let scriptedEvents: AgentEvent[] = [];
 
   beforeEach(() => {
-    mockedCreateChartAgent.mockResolvedValue(fakeAgent);
+    mockedCreateChartAgent.mockReturnValue(fakeAgent);
     mockedConsumeAgentRun.mockImplementation(async (_agent, _input, onEvent) => {
       for (const event of scriptedEvents) {
         onEvent(event);

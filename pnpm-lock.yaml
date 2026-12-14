@@ -54,8 +54,8 @@ importers:
   apps/web:
     dependencies:
       '@apeira/core':
-        specifier: ^0.0.7
-        version: 0.0.7(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
+        specifier: ^0.0.8
+        version: 0.0.8(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
       '@beadloom/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -222,8 +222,8 @@ packages:
     resolution: {integrity: sha512-UrcABB+4bUrFABwbluTIBErXwvbsU/V7TZWfmbgJfbkwiBuziS9gxdODUyuiecfdGQ85jglMW6juS3+z5TsKLw==}
     engines: {node: '>=10'}
 
-  '@apeira/core@0.0.7':
-    resolution: {integrity: sha512-ld9ly08GU9tjDqnPcCnEIgGI88s5dRV37MI5dSJ8V0Jxx48IPqw+jLi6FwA3F8LUhwQPgbrV+1hW9jw+6yYfhw==}
+  '@apeira/core@0.0.8':
+    resolution: {integrity: sha512-qvw0S5kA+hSzPJDWhyPEcm88HeaymcuR65Ey6KMxXK9jqv65zZWkaE3gcFkYQ8O1VkqK1QgN/S142iCH6DX/3Q==}
 
   '@asamuzakjp/css-color@4.1.2':
     resolution: {integrity: sha512-NfBUvBaYgKIuq6E/RBLY1m0IohzNHAYyaJGuTK79Z23uNwmz2jl1mPsC5ZxCCxylinKhT1Amn5oNTlx1wN8cQg==}
@@ -4421,13 +4421,14 @@ snapshots:
 
   '@alloc/quick-lru@5.2.0': {}
 
-  '@apeira/core@0.0.7(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)':
+  '@apeira/core@0.0.8(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)':
     dependencies:
       '@xsai-ext/responses': 0.5.0(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
       '@xsai/shared': 0.5.0
       '@xsai/shared-chat': 0.5.0
       '@xsai/stream-text': 0.5.0
       '@xsai/tool': 0.5.0(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
+      xsschema: 0.5.0(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
       yocto-queue: 1.2.2
     transitivePeerDependencies:
       - '@valibot/to-json-schema'
