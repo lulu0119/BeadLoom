@@ -11,13 +11,15 @@ import { clonePattern } from "./pattern-editor-utils";
 
 export type LibrarySlice = {
   library: PatternLibraryDocument;
+  lastDeletedRecord: PatternRecord | null;
   persistPattern: (next: PatternDocument) => void;
   updateActivePattern: (
     next: PatternDocument | ((previous: PatternDocument) => PatternDocument)
   ) => void;
   addChart: (pattern: PatternDocument, title?: string) => void;
   openPattern: (patternId: string) => void;
-  deletePattern: (patternId: string) => void;
+  deletePattern: (patternId: string) => PatternRecord | null;
+  restoreDeletedPattern: () => void;
   duplicatePattern: (patternId: string) => void;
   renamePattern: (patternId: string, title: string) => void;
   addImportedRecord: (record: PatternRecord) => void;
@@ -31,8 +33,8 @@ export function emptyLibrary(): PatternLibraryDocument {
   };
 }
 
-export function initialLibraryState(): { library: PatternLibraryDocument } {
-  return { library: emptyLibrary() };
+export function initialLibraryState(): Pick<LibrarySlice, "library" | "lastDeletedRecord"> {
+  return { library: emptyLibrary(), lastDeletedRecord: null };
 }
 
 function createRecord(pattern: PatternDocument, title: string, id = createPatternRecordId()): PatternRecord {
@@ -88,7 +90,8 @@ export const createLibrarySlice: StateCreator<
     get().persistPattern(typeof next === "function" ? next(pattern) : next);
   },
   addChart: (pattern, title) => {
-    const resolvedTitle = title !== undefined && title.trim().length > 0 ? title.trim() : i18n.t("library.defaultTitle");
+    const resolvedTitle =
+      title !== undefined && title.trim().length > 0 ? title.trim() : i18n.t("library.defaultTitle");
     const record = createRecord(pattern, resolvedTitle);
     get().resetChat();
     set((state) => ({
@@ -97,23 +100,29 @@ export const createLibrarySlice: StateCreator<
         activePatternId: record.id,
         patterns: [...state.library.patterns, record]
       },
-      welcomeOpen: false
+      activeView: "editor",
+      zoomMode: "fit",
+      photoInitialFile: null
     }));
   },
   openPattern: (patternId) => {
     get().resetChat();
     set((state) => ({
       library: { ...state.library, activePatternId: patternId },
-      welcomeOpen: false,
-      libraryOpen: false
+      activeView: "editor",
+      zoomMode: "fit"
     }));
   },
   deletePattern: (patternId) => {
     const { library } = get();
+    const target = library.patterns.find((record) => record.id === patternId) ?? null;
+    if (target === null) {
+      return null;
+    }
     const patterns = library.patterns.filter((record) => record.id !== patternId);
     if (patterns.length === 0) {
-      set({ library: emptyLibrary(), welcomeOpen: true });
-      return;
+      set({ library: emptyLibrary(), lastDeletedRecord: target, activeView: "start" });
+      return target;
     }
     set({
       library: {
@@ -121,7 +130,28 @@ export const createLibrarySlice: StateCreator<
         activePatternId:
           library.activePatternId === patternId ? (patterns[0]?.id ?? null) : library.activePatternId,
         patterns
+      },
+      lastDeletedRecord: target
+    });
+    return target;
+  },
+  restoreDeletedPattern: () => {
+    const deleted = get().lastDeletedRecord;
+    if (deleted === null) {
+      return;
+    }
+    set((state) => {
+      if (state.library.patterns.some((record) => record.id === deleted.id)) {
+        return { lastDeletedRecord: null };
       }
+      return {
+        library: {
+          version: 1,
+          activePatternId: state.library.activePatternId ?? deleted.id,
+          patterns: [...state.library.patterns, deleted]
+        },
+        lastDeletedRecord: null
+      };
     });
   },
   duplicatePattern: (patternId) => {
@@ -139,8 +169,7 @@ export const createLibrarySlice: StateCreator<
         ...state.library,
         activePatternId: copy.id,
         patterns: [...state.library.patterns, copy]
-      },
-      welcomeOpen: false
+      }
     }));
   },
   renamePattern: (patternId, title) => {
@@ -154,13 +183,15 @@ export const createLibrarySlice: StateCreator<
     }));
   },
   addImportedRecord: (record) => {
+    get().resetChat();
     set((state) => ({
       library: {
         version: 1,
         activePatternId: record.id,
         patterns: [...state.library.patterns, record]
       },
-      welcomeOpen: false
+      activeView: "editor",
+      zoomMode: "fit"
     }));
   }
 });

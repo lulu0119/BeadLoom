@@ -1,18 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Inter } from "next/font/google";
 import { publicPath } from "../../base-path";
 import { AppToaster } from "@/app/app-toaster";
 import { I18nProvider } from "@/i18n/i18n-provider";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+const inter = Inter({
+  variable: "--font-inter",
+  subsets: ["latin"]
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
-  subsets: ["latin"],
+  subsets: ["latin"]
 });
 
 const manifestPath = publicPath("/site.webmanifest");
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({
-  children,
+  children
 }: Readonly<{
   children: React.ReactNode;
 }>) {
@@ -46,9 +46,9 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full min-h-0 antialiased`}
+      className={`${inter.variable} ${geistMono.variable} h-full min-h-0 antialiased`}
     >
-      <body className="flex h-dvh min-h-0 flex-col overflow-hidden">
+      <body className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background text-foreground">
         <I18nProvider>
           {children}
           <AppToaster />

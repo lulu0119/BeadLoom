@@ -1,64 +1,78 @@
-/**
- * UI derived from shadcn/ui (https://ui.shadcn.com/) generator output (MIT).
- * Project license: GNU Affero General Public License v3.0 or later (see LICENSE).
- */
+"use client";
 
-import { Button as ButtonPrimitive } from "@base-ui/react/button";
+import { mergeProps } from "@base-ui/react/merge-props";
+import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
-
+import type * as React from "react";
 import { cn } from "../utils";
+import { Spinner } from "./spinner";
 
-const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+export const buttonVariants = cva(
+  "relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md border font-medium text-xs leading-4 outline-none transition-colors select-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-50 data-loading:select-none data-loading:text-transparent [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
   {
     variants: {
       variant: {
-        default:
-          "bg-primary text-primary-foreground shadow-sm backdrop-blur-md [a]:hover:bg-primary/90 [a]:hover:text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground",
-        outline:
-          "border-border/80 bg-card/50 hover:bg-accent hover:text-accent-foreground aria-expanded:bg-muted aria-expanded:text-foreground backdrop-blur-md dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+        primary:
+          "border-transparent bg-primary text-primary-foreground shadow-xs hover:bg-primary-hover active:bg-primary-hover",
         secondary:
-          "bg-secondary text-secondary-foreground backdrop-blur-md hover:bg-secondary/80 hover:text-secondary-foreground aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
+          "border-border bg-surface text-foreground shadow-2xs hover:bg-muted active:bg-fill",
         ghost:
-          "hover:bg-accent hover:text-accent-foreground aria-expanded:bg-muted aria-expanded:text-foreground backdrop-blur-md dark:hover:bg-accent/50",
+          "border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground active:bg-fill",
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
-        link: "text-primary underline-offset-4 hover:underline"
+          "border-transparent bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/90"
       },
       size: {
-        default:
-          "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        icon: "size-8",
-        "icon-xs":
-          "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm":
-          "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
-        "icon-lg": "size-9"
+        sm: "h-7 px-2.5",
+        md: "h-8 px-3",
+        icon: "size-7 px-0"
       }
     },
     defaultVariants: {
-      variant: "default",
-      size: "default"
+      variant: "secondary",
+      size: "md"
     }
   }
 );
 
-function Button({
-  className,
-  variant = "default",
-  size = "default",
-  ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
-  return (
-    <ButtonPrimitive
-      data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
-      {...props}
-    />
-  );
-}
+export type ButtonProps = useRender.ComponentProps<"button"> &
+  VariantProps<typeof buttonVariants> & {
+    loading?: boolean;
+  };
 
-export { Button, buttonVariants };
+export function Button({
+  className,
+  variant,
+  size,
+  loading = false,
+  disabled,
+  render,
+  children,
+  ...props
+}: ButtonProps): React.ReactElement {
+  const typeValue: React.ButtonHTMLAttributes<HTMLButtonElement>["type"] =
+    render ? undefined : "button";
+
+  const defaultProps = {
+    className: cn(buttonVariants({ variant, size }), className),
+    "data-loading": loading ? "" : undefined,
+    "data-slot": "button",
+    disabled: disabled || loading,
+    type: typeValue,
+    children: (
+      <>
+        {children}
+        {loading ? (
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <Spinner className="size-3.5 text-current" />
+          </span>
+        ) : null}
+      </>
+    )
+  };
+
+  return useRender({
+    defaultTagName: "button",
+    props: mergeProps<"button">(defaultProps, props),
+    render
+  });
+}

@@ -1,30 +1,19 @@
-/**
- * UI derived from shadcn/ui Sonner (https://ui.shadcn.com/docs/components/radix/sonner) (MIT).
- * Project license: GNU Affero General Public License v3.0 or later (see LICENSE).
- */
-
 "use client";
 
-import type { ComponentProps, ReactElement } from "react";
-import { Toaster as Sonner } from "sonner";
+import { Toaster as Sonner, type ToasterProps } from "sonner";
+import type * as React from "react";
 
-import { cn } from "../utils";
-
-type ToasterProps = ComponentProps<typeof Sonner>;
-
-export function Toaster({ className, toastOptions, ...props }: ToasterProps): ReactElement {
+export function Toaster(props: ToasterProps): React.ReactElement {
   return (
     <Sonner
-      className={cn("toaster group", className)}
+      position="top-center"
       toastOptions={{
-        ...toastOptions,
         classNames: {
           toast:
-            "group toast group-[.toaster]:border-border group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:shadow-lg",
-          description: "group-[.toast]:text-muted-foreground",
-          actionButton: "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
-          cancelButton: "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
-          ...toastOptions?.classNames
+            "rounded-lg border border-white/10 bg-neutral-900 px-3 py-2 text-xs text-white shadow-popover",
+          actionButton:
+            "rounded bg-white/15 px-2 py-1 text-xs font-medium text-white hover:bg-white/25",
+          description: "text-[11px] text-neutral-300"
         }
       }}
       {...props}

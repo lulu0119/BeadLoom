@@ -1,49 +1,39 @@
-/**
- * Radix Tooltip primitive (https://www.radix-ui.com/primitives/docs/components/tooltip).
- * Styled to match project popover / dropdown surfaces.
- * Project license: GNU Affero General Public License v3.0 or later (see LICENSE).
- */
-
 "use client";
 
-import * as React from "react";
-import * as TooltipPrimitive from "@radix-ui/react-tooltip";
-
+import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
+import type * as React from "react";
 import { cn } from "../utils";
 
-function TooltipProvider({
-  delayDuration = 200,
-  ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
-  return (
-    <TooltipPrimitive.Provider data-slot="tooltip-provider" delayDuration={delayDuration} {...props} />
-  );
-}
+export const TooltipProvider: typeof TooltipPrimitive.Provider = TooltipPrimitive.Provider;
+export const Tooltip: typeof TooltipPrimitive.Root = TooltipPrimitive.Root;
+export const TooltipTrigger: typeof TooltipPrimitive.Trigger = TooltipPrimitive.Trigger;
 
-function Tooltip({ delayDuration = 200, ...props }: React.ComponentProps<typeof TooltipPrimitive.Root>) {
-  return <TooltipPrimitive.Root data-slot="tooltip" delayDuration={delayDuration} {...props} />;
-}
-
-const TooltipTrigger = TooltipPrimitive.Trigger;
-
-function TooltipContent({
+export function TooltipPopup({
   className,
+  children,
+  side = "top",
+  align = "center",
   sideOffset = 6,
   ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Content>) {
+}: TooltipPrimitive.Popup.Props & {
+  side?: TooltipPrimitive.Positioner.Props["side"];
+  align?: TooltipPrimitive.Positioner.Props["align"];
+  sideOffset?: TooltipPrimitive.Positioner.Props["sideOffset"];
+}): React.ReactElement {
   return (
     <TooltipPrimitive.Portal>
-      <TooltipPrimitive.Content
-        data-slot="tooltip-content"
-        sideOffset={sideOffset}
-        className={cn(
-          "text-popover-foreground z-[70] origin-(--radix-tooltip-content-transform-origin) max-w-[min(17rem,calc(100vw-2rem))] rounded-lg bg-popover px-2.5 py-1.5 text-xs leading-snug whitespace-normal shadow-md ring-1 ring-foreground/10 animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
-          className
-        )}
-        {...props}
-      />
+      <TooltipPrimitive.Positioner align={align} className="z-50" side={side} sideOffset={sideOffset}>
+        <TooltipPrimitive.Popup
+          className={cn(
+            "rounded-md bg-neutral-900 px-2 py-1 text-[11px] font-medium leading-4 text-white shadow-popover outline-none transition-[opacity,transform] duration-120 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
+            className
+          )}
+          data-slot="tooltip-popup"
+          {...props}
+        >
+          {children}
+        </TooltipPrimitive.Popup>
+      </TooltipPrimitive.Positioner>
     </TooltipPrimitive.Portal>
   );
 }
-
-export { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent };

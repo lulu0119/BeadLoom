@@ -8,8 +8,6 @@ import { PATTERN_LIBRARY_STORAGE_KEY } from "@/lib/pattern-storage";
 import { resetAppStore } from "./app-store";
 import { BeadloomApp } from "./beadloom-app";
 
-const patternCanvasMockContexts: Array<{ font: string }> = [];
-
 function renderApp(): ReturnType<typeof render> {
   return render(
     <I18nextProvider i18n={i18n}>
@@ -23,7 +21,7 @@ function renderApp(): ReturnType<typeof render> {
 
 async function enterBlankChart(): Promise<void> {
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: /create blank chart/i }));
+  await user.click(await screen.findByRole("button", { name: /create 32 × 32/i }));
   expect(await screen.findByLabelText(/editable bead pattern/i)).toBeInTheDocument();
 }
 
@@ -44,7 +42,7 @@ function stubDesktopViewport(matches: boolean): void {
   });
 }
 
-describe("BeadLoom editor shell", () => {
+describe("BeadLoom Figma UI3 shell", () => {
   beforeAll(async () => {
     await i18nInitialization;
   });
@@ -52,9 +50,10 @@ describe("BeadLoom editor shell", () => {
   beforeEach(async () => {
     localStorage.removeItem(LANGUAGE_STORAGE_KEY);
     localStorage.removeItem(PATTERN_LIBRARY_STORAGE_KEY);
+    localStorage.removeItem("beadloom.workspace");
     resetAppStore();
+    stubDesktopViewport(true);
     await i18n.changeLanguage("en");
-    patternCanvasMockContexts.length = 0;
     Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
       configurable: true,
       value: vi.fn(getCanvasContext)
@@ -66,88 +65,48 @@ describe("BeadLoom editor shell", () => {
     vi.restoreAllMocks();
   });
 
-  it("opens on a blank-chart welcome instead of an empty board", async () => {
+  it("opens on the two-card start view without an empty board or API key wall", async () => {
     renderApp();
 
-    expect(await screen.findByRole("heading", { name: /new chart/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /create blank chart/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^new chart$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /choose photo/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /create 32 × 32/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /open sample/i })).toBeInTheDocument();
     expect(screen.queryByLabelText(/editable bead pattern/i)).not.toBeInTheDocument();
-    expect(screen.queryByPlaceholderText(/what should we draw/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /choose a photo/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/api key/i)).not.toBeInTheDocument();
   });
 
-  it("creates a blank chart and shows separate width and height fields without apply", async () => {
-    renderApp();
-    await enterBlankChart();
-
-    expect(screen.getByRole("textbox", { name: /^width$/i })).toHaveValue("32");
-    expect(screen.getByRole("textbox", { name: /^height$/i })).toHaveValue("32");
-    expect(screen.queryByRole("button", { name: /^apply$/i })).not.toBeInTheDocument();
-    expect(screen.getByPlaceholderText(/what should we draw/i)).toBeInTheDocument();
-    expect(screen.queryByText(/drop a photo here/i)).not.toBeInTheDocument();
-  });
-
-  it("creates a non-square chart from independent width and height", async () => {
+  it("creates a non-square chart via custom size", async () => {
     const user = userEvent.setup();
     renderApp();
-    await screen.findByRole("heading", { name: /new chart/i });
+    await screen.findByRole("heading", { name: /^new chart$/i });
 
-    const width = screen.getByRole("textbox", { name: /^width$/i });
-    const height = screen.getByRole("textbox", { name: /^height$/i });
+    await user.click(screen.getByRole("radio", { name: /custom/i }));
+    const width = screen.getByLabelText(/^width$/i);
+    const height = screen.getByLabelText(/^height$/i);
     await user.clear(width);
     await user.type(width, "48");
     await user.clear(height);
     await user.type(height, "16");
-    await user.click(screen.getByRole("button", { name: /create blank chart/i }));
+    await user.click(screen.getByRole("button", { name: /create 48 × 16/i }));
 
     expect(await screen.findByLabelText(/editable bead pattern/i)).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /^width$/i })).toHaveValue("48");
-    expect(screen.getByRole("textbox", { name: /^height$/i })).toHaveValue("16");
+    expect(screen.getByRole("button", { name: /chart size/i })).toHaveTextContent("48 × 16");
   });
 
-  it("attaches a reference photo in chat without changing chart size", async () => {
+  it("defaults to pencil tool and switches tools in the floating dock", async () => {
     const user = userEvent.setup();
     renderApp();
     await enterBlankChart();
 
-    const fileInput = document.querySelector('input[type="file"][accept="image/*"]');
-    expect(fileInput).not.toBeNull();
-    await user.upload(fileInput as HTMLInputElement, new File(["demo"], "octopus.png", { type: "image/png" }));
+    expect(screen.getByLabelText(/editable bead pattern/i)).toHaveClass("cursor-crosshair");
+    expect(screen.getByRole("button", { name: /^pencil$/i })).toHaveAttribute("aria-current", "true");
 
-    expect(screen.getByText("octopus.png")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /^width$/i })).toHaveValue("32");
-    expect(screen.getByRole("textbox", { name: /^height$/i })).toHaveValue("32");
-    expect(screen.queryByRole("dialog", { name: /create chart from photo/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /generate pattern/i })).not.toBeInTheDocument();
-  });
-
-  it("changes the active toolbar tool", async () => {
-    const user = userEvent.setup();
-    renderApp();
-    await enterBlankChart();
     await user.click(screen.getByRole("button", { name: /paint bucket/i }));
-
     expect(screen.getByRole("button", { name: /paint bucket/i })).toHaveAttribute("aria-current", "true");
-    expect(screen.queryByTestId("chart-tool-hud")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("chart-drawing-color-select")).not.toBeInTheDocument();
   });
 
-  it("includes the eyedropper tool in the rail", async () => {
-    const user = userEvent.setup();
-    renderApp();
-    await enterBlankChart();
-    await user.click(screen.getByRole("button", { name: /^eyedropper$/i }));
-
-    expect(screen.getByRole("button", { name: /^eyedropper$/i })).toHaveAttribute("aria-current", "true");
-  });
-
-  it("uses a tool-specific chart cursor", async () => {
-    renderApp();
-    await enterBlankChart();
-    expect(screen.getByLabelText(/editable bead pattern/i)).toHaveClass("cursor-grab");
-  });
-
-  it("paints with the palette and shows a legend badge", async () => {
+  it("paints with bucket fill and updates used colors in the left panel", async () => {
     const user = userEvent.setup();
     renderApp();
     await enterBlankChart();
@@ -155,33 +114,80 @@ describe("BeadLoom editor shell", () => {
     await user.click(screen.getByRole("button", { name: /paint bucket/i }));
     fireEvent.click(screen.getByLabelText(/editable bead pattern/i), { clientX: 85, clientY: 50 });
 
-    expect(await screen.findAllByLabelText(/legend badges/i)).not.toHaveLength(0);
-    expect(screen.queryByText(/drop a photo here/i)).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /select f4, 1024 beads/i })).toBeInTheDocument();
   });
 
-  it("steps chart zoom when zoom out and zoom in buttons are clicked", async () => {
+  it("collapses and expands left palette and right agent panels from their own headers", async () => {
     const user = userEvent.setup();
     renderApp();
     await enterBlankChart();
-    await waitFor(() => expect(patternCanvasMockContexts.length).toBeGreaterThan(0));
-    const fontAt100 = patternCanvasMockContexts.at(-1)!.font;
 
-    await user.click(screen.getByRole("button", { name: /^zoom out$/i }));
-    await waitFor(() => {
-      expect(patternCanvasMockContexts.at(-1)!.font).not.toEqual(fontAt100);
-    });
+    expect(screen.getByRole("complementary", { name: /^palette$/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /hide palette/i }));
+    expect(screen.queryByRole("complementary", { name: /^palette$/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /show palette/i }));
+    expect(screen.getByRole("complementary", { name: /^palette$/i })).toBeInTheDocument();
+
+    expect(screen.getByPlaceholderText(/describe an edit/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /hide chat/i }));
+    expect(screen.queryByPlaceholderText(/describe an edit/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /show chat/i }));
+    expect(screen.getByPlaceholderText(/describe an edit/i)).toBeInTheDocument();
   });
 
-  it("opens the library from the header and can start a new chart there", async () => {
+  it("preserves chat draft when submitting without an API key", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await enterBlankChart();
+
+    const composer = screen.getByPlaceholderText(/describe an edit/i);
+    await user.type(composer, "draw a red heart");
+    await user.click(screen.getByRole("button", { name: /^send$/i }));
+
+    expect(await screen.findByRole("dialog", { name: /^settings$/i })).toBeInTheDocument();
+    expect(composer).toHaveValue("draw a red heart");
+  });
+
+  it("opens full-page library and returns to new chart start view", async () => {
     const user = userEvent.setup();
     renderApp();
     await enterBlankChart();
 
     await user.click(screen.getByRole("button", { name: /saved charts/i }));
-    expect(await screen.findByRole("dialog", { name: /pattern library/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /import chart file/i })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /^new chart$/i }));
-    expect(await screen.findByRole("heading", { name: /new chart/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^library$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /import file/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /new chart/i }));
+    expect(await screen.findByRole("heading", { name: /^new chart$/i })).toBeInTheDocument();
+  });
+
+  it("shows expanded agent fields and no import action in settings sheet", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await screen.findByRole("heading", { name: /^new chart$/i });
+
+    await user.click(screen.getByRole("button", { name: /settings/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^settings$/i });
+    expect(dialog).toBeInTheDocument();
+
+    expect(screen.getByLabelText(/base url/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^model$/i)).toBeInTheDocument();
+    const apiKey = screen.getByLabelText(/api key/i);
+    await user.type(apiKey, "sk-test");
+    expect(apiKey).toHaveValue("sk-test");
+
+    expect(screen.getByRole("button", { name: /export all charts/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /import/i })).not.toBeInTheDocument();
+  });
+
+  it("persists language changes from settings", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await screen.findByRole("heading", { name: /^new chart$/i });
+
+    await user.click(screen.getByRole("button", { name: /settings/i }));
+    await user.click(await screen.findByRole("tab", { name: /中文/i }));
+    await waitFor(() => expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe("zh"));
   });
 
   it("persists the pattern library after first paint", async () => {
@@ -193,73 +199,6 @@ describe("BeadLoom editor shell", () => {
       expect(raw!).toContain('"activePatternId"');
     });
   });
-
-  it("stores selected language in localStorage", async () => {
-    const user = userEvent.setup();
-    renderApp();
-    await screen.findByRole("heading", { name: /new chart/i });
-    await user.click(screen.getByRole("button", { name: /settings/i }));
-    await user.click(screen.getByRole("combobox", { name: /language/i }));
-    await user.click(await screen.findByRole("option", { name: /中文/i }));
-    await waitFor(() => expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe("zh"));
-  });
-
-  it("shows the Chinese product name when language is Chinese", async () => {
-    await i18n.changeLanguage("zh");
-    renderApp();
-    expect(await screen.findByRole("heading", { level: 1, name: "豆织工坊" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /新建图纸/ })).toBeInTheDocument();
-  });
-
-  it("keeps the initial browser render in English when Chinese is stored", () => {
-    localStorage.setItem(LANGUAGE_STORAGE_KEY, "zh-CN");
-    renderApp();
-    expect(screen.getByRole("heading", { level: 1, name: "BeadLoom" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "BeadLoom logo" })).toBeInTheDocument();
-  });
-
-  it("shows the palette as a desktop sidebar instead of a drawer", async () => {
-    stubDesktopViewport(true);
-    renderApp();
-    await enterBlankChart();
-
-    expect(screen.getByRole("complementary", { name: /^palette$/i })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /^palette$/i })).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: /^palette$/i })).not.toBeInTheDocument();
-  });
-
-  it("folds the desktop palette sidebar from the tool rail", async () => {
-    stubDesktopViewport(true);
-    const user = userEvent.setup();
-    renderApp();
-    await enterBlankChart();
-
-    await user.click(screen.getByRole("button", { name: /dismiss palette/i }));
-    expect(screen.queryByRole("complementary", { name: /^palette$/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: /^palette$/i })).not.toBeInTheDocument();
-  });
-
-  it("folds chat from the tool rail", async () => {
-    stubDesktopViewport(true);
-    const user = userEvent.setup();
-    renderApp();
-    await enterBlankChart();
-
-    expect(screen.getByPlaceholderText(/what should we draw/i)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /hide chat/i }));
-    expect(screen.queryByPlaceholderText(/what should we draw/i)).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /show chat/i }));
-    expect(screen.getByPlaceholderText(/what should we draw/i)).toBeInTheDocument();
-  });
-
-  it("accepts an API key typed into settings", async () => {
-    const user = userEvent.setup();
-    renderApp();
-    await user.click(await screen.findByRole("button", { name: /settings/i }));
-    const apiKey = screen.getByLabelText(/api key/i);
-    await user.type(apiKey, "sk-test");
-    expect(apiKey).toHaveValue("sk-test");
-  });
 });
 
 function getCanvasContext(contextId: "2d"): CanvasRenderingContext2D | null;
@@ -267,7 +206,7 @@ function getCanvasContext(contextId: string): CanvasRenderingContext2D | null {
   if (contextId !== "2d") {
     return null;
   }
-  const context = {
+  return {
     clearRect: vi.fn(),
     fillRect: vi.fn(),
     strokeRect: vi.fn(),
@@ -289,6 +228,4 @@ function getCanvasContext(contextId: string): CanvasRenderingContext2D | null {
     textAlign: "start",
     textBaseline: "alphabetic"
   } as unknown as CanvasRenderingContext2D;
-  patternCanvasMockContexts.push(context as unknown as { font: string });
-  return context;
 }

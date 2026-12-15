@@ -1,21 +1,17 @@
 "use client";
 
-import { useRef, type DragEvent, type FormEvent, type ReactElement } from "react";
-import { ChevronRight, Paperclip, SendHorizontal, Square } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent, type ReactElement } from "react";
 import {
-  Bubble,
-  BubbleContent,
-  Button,
-  Message,
-  MessageContent,
-  MessageScroller,
-  MessageScrollerContent,
-  MessageScrollerItem,
-  MessageScrollerProvider,
-  MessageScrollerViewport,
-  Textarea
-} from "@beadloom/ui";
+  ArrowUpIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  ImagePlusIcon,
+  SquareIcon,
+  Undo2Icon,
+  XIcon
+} from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Button, ScrollArea, Spinner, Textarea } from "@beadloom/ui";
 import { useAppStore } from "./app-store";
 import type { ChatLine, ChatToolStatus } from "./chart-chat-transcript";
 
@@ -30,37 +26,24 @@ function formatJsonPayload(raw: string): string {
   }
 }
 
-const toolStatusDots: Record<ChatToolStatus, string> = {
-  running: "bg-amber-500 animate-pulse",
-  done: "bg-emerald-500",
-  error: "bg-destructive"
-};
-
-function textLine(align: "start" | "end", variant: "default" | "secondary" | "destructive", text: string): ReactElement {
-  return (
-    <Message align={align}>
-      <MessageContent>
-        <Bubble align={align} variant={variant}>
-          <BubbleContent className="whitespace-pre-wrap">{text}</BubbleContent>
-        </Bubble>
-      </MessageContent>
-    </Message>
-  );
-}
-
 export function ChartChatPanel(): ReactElement {
   const { t } = useTranslation();
   const lines = useAppStore((state) => state.chatLines);
   const busy = useAppStore((state) => state.chatBusy);
   const hasApiKey = useAppStore((state) => state.llm.apiKey.trim() !== "");
   const attachedName = useAppStore((state) => state.attachedFile?.name ?? null);
+  const lastAgentEdit = useAppStore((state) => state.lastAgentEdit);
   const attachFile = useAppStore((state) => state.attachFile);
   const clearAttachedFile = useAppStore((state) => state.clearAttachedFile);
   const sendChatMessage = useAppStore((state) => state.sendChatMessage);
   const interruptChat = useAppStore((state) => state.interruptChat);
+  const undoLastAgentEdit = useAppStore((state) => state.undoLastAgentEdit);
   const setSettingsOpen = useAppStore((state) => state.setSettingsOpen);
+
+  const [draft, setDraft] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const bottomAnchorRef = useRef<HTMLDivElement>(null);
+
   const visibleLines = lines.filter((line) => line.kind !== "assistantText" || line.text !== "");
   const lastLine = visibleLines.at(-1);
   const showThinking =
@@ -70,6 +53,19 @@ export function ChartChatPanel(): ReactElement {
         lastLine.kind !== "error" &&
         !(lastLine.kind === "tool" && lastLine.status === "running")));
   const hasMessages = visibleLines.length > 0 || showThinking;
+
+  useEffect(() => {
+    const anchor = bottomAnchorRef.current;
+    if (anchor !== null && typeof anchor.scrollIntoView === "function") {
+      anchor.scrollIntoView({ block: "end" });
+    }
+  }, [visibleLines.length, showThinking]);
+
+  function toolLabel(name: string): string {
+    const key = `chat.toolNames.${name}`;
+    const translated = t(key);
+    return translated === key ? name : translated;
+  }
 
   function toolStatusText(status: ChatToolStatus): string {
     switch (status) {
@@ -82,19 +78,29 @@ export function ChartChatPanel(): ReactElement {
     }
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    const text = composerRef.current?.value ?? "";
+  async function submitText(text: string): Promise<void> {
     if (text.trim() === "" && attachedName === null) {
       return;
     }
-    void sendChatMessage(text);
-    if (composerRef.current !== null) {
-      composerRef.current.value = "";
+    const sent = await sendChatMessage(text);
+    if (sent) {
+      setDraft("");
     }
   }
 
-  function takeDroppedImage(event: DragEvent<HTMLElement>): void {
+  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    void submitText(draft);
+  }
+
+  function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      void submitText(draft);
+    }
+  }
+
+  function handleDrop(event: DragEvent<HTMLElement>): void {
     event.preventDefault();
     const dropped = event.dataTransfer.files[0];
     if (dropped !== undefined && dropped.type.startsWith("image/")) {
@@ -104,71 +110,96 @@ export function ChartChatPanel(): ReactElement {
 
   function renderLine(line: ChatLine): ReactElement {
     if (line.kind === "user") {
-      return textLine("end", "default", line.text);
+      return (
+        <div className="flex justify-end" key={line.id}>
+          <div className="max-w-[88%] rounded-[10px] rounded-br-[3px] bg-muted px-2.5 py-2 text-xs leading-4.5 whitespace-pre-wrap text-foreground">
+            {line.text}
+          </div>
+        </div>
+      );
     }
     if (line.kind === "assistantText") {
-      return textLine("start", "secondary", line.text);
+      return (
+        <div className="text-xs leading-4.5 whitespace-pre-wrap text-foreground" key={line.id}>
+          {line.text}
+        </div>
+      );
     }
     if (line.kind === "error") {
-      return textLine("start", "destructive", line.text);
+      return (
+        <div
+          className="rounded-md bg-destructive-soft px-2.5 py-2 text-xs leading-4.5 whitespace-pre-wrap text-destructive"
+          key={line.id}
+          role="alert"
+        >
+          {line.text}
+        </div>
+      );
     }
+
     const hasDetails = line.argsText !== "" || line.resultText !== null || line.previewUrl !== null;
-    const summaryRow = (
-      <>
-        {hasDetails ? <ChevronRight className="h-3 w-3 shrink-0 transition-transform group-open/tool:rotate-90" /> : null}
-        <span className="font-mono text-xs">{line.name}</span>
-        <span className="text-muted-foreground flex items-center gap-1 text-xs">
-          <span className={`h-1.5 w-1.5 rounded-full ${toolStatusDots[line.status]}`} />
-          {toolStatusText(line.status)}
-        </span>
-      </>
-    );
+    const icon =
+      line.status === "running" ? (
+        <Spinner className="size-3 text-warning" />
+      ) : line.status === "done" ? (
+        <CheckIcon className="size-3 text-success" />
+      ) : (
+        <XIcon className="size-3 text-destructive" />
+      );
+
     return (
-      <Message align="start">
-        <MessageContent>
-          <Bubble align="start" variant="muted">
-            <BubbleContent>
-              {hasDetails ? (
-                <details className="group/tool min-w-0">
-                  <summary className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
-                    {summaryRow}
-                  </summary>
-                  <div className="mt-2 grid min-w-0 gap-2">
-                    {line.argsText !== "" ? (
-                      <div className="grid min-w-0 gap-1">
-                        <div className="text-muted-foreground text-xs">{t("chat.toolArguments")}</div>
-                        <pre className="overflow-x-auto font-mono text-xs whitespace-pre-wrap">
-                          {formatJsonPayload(line.argsText)}
-                        </pre>
-                      </div>
-                    ) : null}
-                    {line.resultText !== null ? (
-                      <div className="grid min-w-0 gap-1">
-                        <div className="text-muted-foreground text-xs">{t("chat.toolResult")}</div>
-                        <pre className="overflow-x-auto font-mono text-xs whitespace-pre-wrap">{line.resultText}</pre>
-                      </div>
-                    ) : null}
-                    {line.previewUrl !== null ? (
-                      <div className="grid min-w-0 gap-1">
-                        <div className="text-muted-foreground text-xs">{t("chat.toolPreview")}</div>
-                        <a href={line.previewUrl} target="_blank" rel="noreferrer">
-                          <img
-                            src={line.previewUrl}
-                            alt={t("chat.toolPreviewAlt")}
-                            className="h-auto w-full max-w-64 rounded-md border"
-                          />
-                        </a>
-                      </div>
-                    ) : null}
-                  </div>
-                </details>
-              ) : (
-                <div className="flex items-center gap-2">{summaryRow}</div>
-              )}
-            </BubbleContent>
-          </Bubble>
-        </MessageContent>
-      </Message>
+      <div className="rounded-md bg-muted px-2 py-1.5 text-[11px] text-muted-foreground" key={line.id}>
+        {hasDetails ? (
+          <details className="group/tool min-w-0">
+            <summary className="flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
+              {icon}
+              <span className="font-medium text-foreground">{toolLabel(line.name)}</span>
+              <span className="ml-auto text-[10px] text-subtle-foreground">
+                {toolStatusText(line.status)}
+              </span>
+              <ChevronRightIcon className="size-3 shrink-0 transition-transform group-open/tool:rotate-90" />
+            </summary>
+            <div className="mt-2 grid min-w-0 gap-2 border-t border-border pt-2">
+              {line.argsText !== "" ? (
+                <div className="grid min-w-0 gap-1">
+                  <span className="text-[10px] text-subtle-foreground">{t("chat.toolArguments")}</span>
+                  <pre className="overflow-x-auto font-mono text-[10px] whitespace-pre-wrap text-foreground">
+                    {formatJsonPayload(line.argsText)}
+                  </pre>
+                </div>
+              ) : null}
+              {line.resultText !== null ? (
+                <div className="grid min-w-0 gap-1">
+                  <span className="text-[10px] text-subtle-foreground">{t("chat.toolResult")}</span>
+                  <pre className="overflow-x-auto font-mono text-[10px] whitespace-pre-wrap text-foreground">
+                    {line.resultText}
+                  </pre>
+                </div>
+              ) : null}
+              {line.previewUrl !== null ? (
+                <div className="grid min-w-0 gap-1">
+                  <span className="text-[10px] text-subtle-foreground">{t("chat.toolPreview")}</span>
+                  <a href={line.previewUrl} rel="noreferrer" target="_blank">
+                    <img
+                      alt={t("chat.toolPreviewAlt")}
+                      className="h-auto w-full max-w-56 rounded border border-border"
+                      src={line.previewUrl}
+                    />
+                  </a>
+                </div>
+              ) : null}
+            </div>
+          </details>
+        ) : (
+          <div className="flex items-center gap-1.5">
+            {icon}
+            <span className="font-medium text-foreground">{toolLabel(line.name)}</span>
+            <span className="ml-auto text-[10px] text-subtle-foreground">
+              {toolStatusText(line.status)}
+            </span>
+          </div>
+        )}
+      </div>
     );
   }
 
@@ -177,69 +208,64 @@ export function ChartChatPanel(): ReactElement {
       className="flex min-h-0 flex-1 flex-col overflow-hidden"
       data-testid="chart-chat-panel"
       onDragOver={(event) => event.preventDefault()}
-      onDrop={takeDroppedImage}
+      onDrop={handleDrop}
     >
-      {hasMessages ? (
-        <MessageScrollerProvider autoScroll>
-          <MessageScroller className="min-h-0 flex-1">
-            <MessageScrollerViewport>
-              <MessageScrollerContent aria-busy={busy} className="min-h-0 gap-3">
-                {visibleLines.map((line) => (
-                  <MessageScrollerItem key={line.id} messageId={line.id} scrollAnchor={line.kind === "user"}>
-                    {renderLine(line)}
-                  </MessageScrollerItem>
-                ))}
-                {showThinking ? (
-                  <MessageScrollerItem key="thinking" messageId="thinking">
-                    <Message align="start">
-                      <MessageContent>
-                        <Bubble align="start" variant="secondary">
-                          <BubbleContent>
-                            <span className="flex items-center gap-2" role="status">
-                              <span className="text-muted-foreground text-xs">{t("chat.thinking")}</span>
-                              <span className="flex items-center gap-1" aria-hidden="true">
-                                {["-0.3s", "-0.15s", "0s"].map((delay) => (
-                                  <span
-                                    key={delay}
-                                    className="bg-muted-foreground h-1.5 w-1.5 animate-bounce rounded-full"
-                                    style={{ animationDelay: delay }}
-                                  />
-                                ))}
-                              </span>
-                            </span>
-                          </BubbleContent>
-                        </Bubble>
-                      </MessageContent>
-                    </Message>
-                  </MessageScrollerItem>
-                ) : null}
-              </MessageScrollerContent>
-            </MessageScrollerViewport>
-          </MessageScroller>
-        </MessageScrollerProvider>
-      ) : (
-        <div className="min-h-0 flex-1" />
-      )}
+      <ScrollArea>
+        <div aria-busy={busy} className="flex flex-col gap-3 p-3">
+          {hasMessages ? (
+            <>
+              {visibleLines.map((line) => renderLine(line))}
+              {!busy && lastAgentEdit !== null ? (
+                <div className="flex items-center gap-1">
+                  <Button size="sm" variant="ghost" onClick={undoLastAgentEdit}>
+                    <Undo2Icon />
+                    <span>{t("chat.undoTurn")}</span>
+                  </Button>
+                </div>
+              ) : null}
+              {showThinking ? (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground" role="status">
+                  <Spinner className="size-3" />
+                  <span>{t("chat.thinking")}</span>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <div className="py-2 text-[11px] text-subtle-foreground">
+              {t("chat.emptyHint")}
+            </div>
+          )}
+          <div ref={bottomAnchorRef} />
+        </div>
+      </ScrollArea>
+
       {!hasApiKey ? (
-        <Button
-          className="text-muted-foreground h-auto justify-start px-3 pb-1 text-left text-xs"
-          type="button"
-          variant="link"
-          onClick={() => setSettingsOpen(true)}
-        >
-          {t("chat.needApiKey")}
-        </Button>
-      ) : null}
-      {attachedName !== null ? (
-        <div className="flex items-center justify-between gap-2 px-3 text-xs">
-          <span className="truncate">{attachedName}</span>
-          <Button className="h-auto px-0" type="button" variant="link" onClick={clearAttachedFile}>
-            {t("chat.removeImage")}
+        <div className="mx-2.5 mb-2 flex items-center justify-between gap-2 rounded-md border border-border bg-muted px-2.5 py-1.5">
+          <span className="truncate text-[11px] text-muted-foreground">
+            {t("chat.needApiKey")}
+          </span>
+          <Button size="sm" variant="secondary" onClick={() => setSettingsOpen(true)}>
+            {t("chat.openSettings")}
           </Button>
         </div>
       ) : null}
+
+      {attachedName !== null ? (
+        <div className="mx-2.5 mb-1.5 flex items-center justify-between gap-2 rounded-md border border-border bg-muted px-2 py-1 text-[11px]">
+          <span className="truncate text-foreground">{attachedName}</span>
+          <button
+            aria-label={t("chat.removeImage")}
+            className="cursor-pointer text-muted-foreground hover:text-foreground"
+            type="button"
+            onClick={clearAttachedFile}
+          >
+            <XIcon className="size-3.5" />
+          </button>
+        </div>
+      ) : null}
+
       <form
-        className="border-primary/20 bg-card/45 m-[var(--chrome-pad)] flex flex-col gap-1 rounded-[var(--chrome-inner-radius)] border-2 p-[var(--chrome-pad)] backdrop-blur-md"
+        className="mx-2.5 mb-2.5 flex flex-col gap-1 rounded-lg border border-border bg-muted p-1.5 focus-within:border-primary focus-within:bg-surface focus-within:ring-1 focus-within:ring-primary"
         onSubmit={handleSubmit}
       >
         <input
@@ -256,28 +282,34 @@ export function ChartChatPanel(): ReactElement {
           }}
         />
         <Textarea
-          className="field-sizing-fixed resize-none border-0 bg-transparent px-1 py-1.5 shadow-none focus-visible:border-transparent focus-visible:ring-0"
+          className="min-h-10 border-0 bg-transparent px-1.5 py-1 hover:bg-transparent focus-visible:border-transparent focus-visible:ring-0"
           placeholder={t("chat.placeholder")}
-          ref={composerRef}
           rows={2}
+          value={draft}
+          onChange={(event) => setDraft(event.currentTarget.value)}
+          onKeyDown={handleComposerKeyDown}
         />
         <div className="flex items-center justify-between gap-1">
           <Button
             aria-label={t("chat.attachImage")}
             size="icon"
-            type="button"
             variant="ghost"
             onClick={() => fileInputRef.current?.click()}
           >
-            <Paperclip className="h-4 w-4" />
+            <ImagePlusIcon />
           </Button>
           {busy ? (
-            <Button aria-label={t("chat.stop")} size="icon" type="button" variant="secondary" onClick={interruptChat}>
-              <Square className="h-4 w-4" />
+            <Button
+              aria-label={t("chat.stop")}
+              size="icon"
+              variant="secondary"
+              onClick={interruptChat}
+            >
+              <SquareIcon />
             </Button>
           ) : (
-            <Button aria-label={t("chat.send")} className="rounded-full" size="icon" type="submit">
-              <SendHorizontal className="h-4 w-4" />
+            <Button aria-label={t("chat.send")} size="icon" type="submit" variant="primary">
+              <ArrowUpIcon />
             </Button>
           )}
         </div>

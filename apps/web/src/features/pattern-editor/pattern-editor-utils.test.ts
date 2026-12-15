@@ -1,19 +1,16 @@
 import { createBlankPattern } from "@beadloom/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createCanvasLayout, drawPatternCanvas } from "./pattern-editor-utils";
+import {
+  computeChangedCellsBounds,
+  computeFitZoom,
+  createCanvasLayout,
+  drawPatternCanvas,
+  shouldShowBeadCodes
+} from "./pattern-editor-utils";
 
 describe("drawPatternCanvas", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-  });
-
-  it("paints the board from the theme background token, not kraft paper", () => {
-    const { canvas, fillStyles } = makeCanvas();
-    const pattern = createBlankPattern(2, 2);
-    drawPatternCanvas(canvas, pattern, new Map(), createCanvasLayout(pattern, 1), null, null);
-
-    expect(fillStyles[0]).toMatch(/^(oklch\(|var\(--background\))/);
-    expect(fillStyles).not.toContain("#fffaf2");
   });
 
   it("backs the bitmap with the device pixel ratio so cells stay sharp", () => {
@@ -28,12 +25,39 @@ describe("drawPatternCanvas", () => {
     expect(canvas.style.width).toBe(`${layout.width}px`);
     expect(canvas.style.height).toBe(`${layout.height}px`);
   });
+
+  it("hides bead codes automatically when cells are small and shows them when zoomed in", () => {
+    expect(shouldShowBeadCodes(12, "auto")).toBe(false);
+    expect(shouldShowBeadCodes(20, "auto")).toBe(true);
+    expect(shouldShowBeadCodes(12, "always")).toBe(true);
+    expect(shouldShowBeadCodes(28, "never")).toBe(false);
+  });
+
+  it("fits large charts inside the viewport", () => {
+    const zoom = computeFitZoom({ width: 80, height: 80 }, 720, 680);
+    const layout = createCanvasLayout(createBlankPattern(80, 80), zoom);
+    expect(layout.width).toBeLessThanOrEqual(720);
+    expect(layout.height).toBeLessThanOrEqual(680);
+  });
+
+  it("computes the bounding box of cells changed by an edit", () => {
+    const before = createBlankPattern(10, 10);
+    const after = createBlankPattern(10, 10);
+    after.cells[2 * 10 + 3] = "F4";
+    after.cells[5 * 10 + 7] = "B8";
+
+    expect(computeChangedCellsBounds(before, after)).toEqual({
+      minColumn: 3,
+      maxColumn: 7,
+      minRow: 2,
+      maxRow: 5,
+      count: 2
+    });
+  });
 });
 
-function makeCanvas(): { canvas: HTMLCanvasElement; fillStyles: string[] } {
+function makeCanvas(): { canvas: HTMLCanvasElement } {
   const canvas = document.createElement("canvas");
-  const fillStyles: string[] = [];
-  let fillStyle = "";
   const context = {
     clearRect: vi.fn(),
     fillRect: vi.fn(),
@@ -45,13 +69,7 @@ function makeCanvas(): { canvas: HTMLCanvasElement; fillStyles: string[] } {
     stroke: vi.fn(),
     setLineDash: vi.fn(),
     setTransform: vi.fn(),
-    get fillStyle() {
-      return fillStyle;
-    },
-    set fillStyle(value: string) {
-      fillStyle = value;
-      fillStyles.push(value);
-    },
+    fillStyle: "",
     strokeStyle: "",
     font: "",
     globalAlpha: 1,
@@ -64,5 +82,5 @@ function makeCanvas(): { canvas: HTMLCanvasElement; fillStyles: string[] } {
     configurable: true,
     value: vi.fn((id: string) => (id === "2d" ? context : null))
   });
-  return { canvas, fillStyles };
+  return { canvas };
 }

@@ -19,72 +19,123 @@ import {
   saveLlmSettings,
   type LlmSettings
 } from "./llm-settings";
-import type { EditorTool } from "./pattern-editor-utils";
+import type { BeadCodeMode, EditorTool } from "./pattern-editor-utils";
+
+export type AppView = "editor" | "start" | "photo" | "library";
+export type ZoomMode = "fit" | "manual";
+
+const WORKSPACE_STORAGE_KEY = "beadloom.workspace";
+const MAX_RECENT_COLORS = 6;
+
+type PersistedWorkspace = {
+  leftPanelOpen: boolean;
+  rightPanelOpen: boolean;
+};
+
+function loadWorkspacePrefs(): PersistedWorkspace {
+  if (typeof window === "undefined") {
+    return { leftPanelOpen: true, rightPanelOpen: true };
+  }
+  try {
+    const raw = window.localStorage.getItem(WORKSPACE_STORAGE_KEY);
+    if (raw === null) {
+      return { leftPanelOpen: true, rightPanelOpen: true };
+    }
+    const parsed = JSON.parse(raw) as Partial<PersistedWorkspace>;
+    return {
+      leftPanelOpen: typeof parsed.leftPanelOpen === "boolean" ? parsed.leftPanelOpen : true,
+      rightPanelOpen: typeof parsed.rightPanelOpen === "boolean" ? parsed.rightPanelOpen : true
+    };
+  } catch {
+    return { leftPanelOpen: true, rightPanelOpen: true };
+  }
+}
+
+function saveWorkspacePrefs(prefs: PersistedWorkspace): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  try {
+    window.localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    return;
+  }
+}
 
 export type AppStoreState = LibrarySlice &
   ChatSlice & {
+    activeView: AppView;
+    photoInitialFile: File | null;
     zoom: number;
+    zoomMode: ZoomMode;
+    beadCodeMode: BeadCodeMode;
     activeTool: EditorTool;
     activeColor: string;
+    recentColors: string[];
     lineStartPoint: PatternPoint | null;
     linePreviewPoint: PatternPoint | null;
-    desktopSidebarOpen: boolean;
-    chatOpen: boolean;
-    frontPanel: "chat" | "palette";
-    mobileDrawerOpen: boolean;
+    leftPanelOpen: boolean;
+    rightPanelOpen: boolean;
+    mobileSheet: "none" | "palette" | "agent";
     llm: LlmSettings;
-    libraryOpen: boolean;
     settingsOpen: boolean;
-    welcomeOpen: boolean;
+    resizeOpen: boolean;
     hydrated: boolean;
-    setZoom: (zoom: number) => void;
+    setActiveView: (view: AppView) => void;
+    openPhotoImport: (initialFile?: File | null) => void;
+    setZoom: (zoom: number, mode?: ZoomMode) => void;
+    setZoomMode: (mode: ZoomMode) => void;
+    setBeadCodeMode: (mode: BeadCodeMode) => void;
     setActiveTool: (tool: EditorTool) => void;
     setActiveColor: (color: string) => void;
     setLineStartPoint: (point: PatternPoint | null) => void;
     setLinePreviewPoint: (point: PatternPoint | null) => void;
-    toggleDesktopPalette: () => void;
-    setMobileDrawerOpen: (open: boolean) => void;
-    toggleChatPanel: () => void;
-    setFrontPanel: (panel: "chat" | "palette") => void;
+    toggleLeftPanel: () => void;
+    toggleRightPanel: () => void;
+    setMobileSheet: (sheet: "none" | "palette" | "agent") => void;
     updateLlmField: (patch: Partial<LlmSettings>) => void;
-    saveLlm: () => void;
-    setLibraryOpen: (open: boolean) => void;
     setSettingsOpen: (open: boolean) => void;
-    setWelcomeOpen: (open: boolean) => void;
+    setResizeOpen: (open: boolean) => void;
     hydrateApp: () => void;
   };
 
 function initialChromeState(): Pick<
   AppStoreState,
+  | "activeView"
+  | "photoInitialFile"
   | "zoom"
+  | "zoomMode"
+  | "beadCodeMode"
   | "activeTool"
   | "activeColor"
+  | "recentColors"
   | "lineStartPoint"
   | "linePreviewPoint"
-  | "desktopSidebarOpen"
-  | "chatOpen"
-  | "frontPanel"
-  | "mobileDrawerOpen"
+  | "leftPanelOpen"
+  | "rightPanelOpen"
+  | "mobileSheet"
   | "llm"
-  | "libraryOpen"
   | "settingsOpen"
-  | "welcomeOpen"
+  | "resizeOpen"
   | "hydrated"
 > {
   return {
+    activeView: "start",
+    photoInitialFile: null,
     zoom: 1,
-    activeTool: "hand",
-    activeColor: "H7",
+    zoomMode: "fit",
+    beadCodeMode: "auto",
+    activeTool: "pencil",
+    activeColor: "F4",
+    recentColors: ["F4", "H7", "A25", "B8"],
     lineStartPoint: null,
     linePreviewPoint: null,
-    desktopSidebarOpen: true,
-    chatOpen: true,
-    frontPanel: "chat",
-    mobileDrawerOpen: false,
+    leftPanelOpen: true,
+    rightPanelOpen: true,
+    mobileSheet: "none",
     llm: { ...defaultLlmSettings },
-    libraryOpen: false,
     settingsOpen: false,
-    welcomeOpen: true,
+    resizeOpen: false,
     hydrated: false
   };
 }
@@ -94,68 +145,88 @@ export const useAppStore = create<AppStoreState>()(
     ...createLibrarySlice(set, get, api),
     ...createChatSlice(set, get, api),
     ...initialChromeState(),
-    setZoom: (zoom) => {
-      set({ zoom });
+    setActiveView: (activeView) => {
+      set({ activeView, ...(activeView !== "photo" ? { photoInitialFile: null } : {}) });
     },
-    setActiveTool: (tool) => {
-      set({ activeTool: tool });
+    openPhotoImport: (initialFile = null) => {
+      set({ activeView: "photo", photoInitialFile: initialFile });
+    },
+    setZoom: (zoom, mode = "manual") => {
+      set({ zoom, zoomMode: mode });
+    },
+    setZoomMode: (zoomMode) => {
+      set({ zoomMode });
+    },
+    setBeadCodeMode: (beadCodeMode) => {
+      set({ beadCodeMode });
+    },
+    setActiveTool: (activeTool) => {
+      set({ activeTool });
     },
     setActiveColor: (color) => {
-      set({ activeColor: color });
+      set((state) => {
+        const nextRecent = [color, ...state.recentColors.filter((code) => code !== color)].slice(
+          0,
+          MAX_RECENT_COLORS
+        );
+        return { activeColor: color, recentColors: nextRecent };
+      });
     },
-    setLineStartPoint: (point) => {
-      set({ lineStartPoint: point });
+    setLineStartPoint: (lineStartPoint) => {
+      set({ lineStartPoint });
     },
-    setLinePreviewPoint: (point) => {
-      set({ linePreviewPoint: point });
+    setLinePreviewPoint: (linePreviewPoint) => {
+      set({ linePreviewPoint });
     },
-    toggleDesktopPalette: () => {
-      if (get().desktopSidebarOpen) {
-        set({ desktopSidebarOpen: false });
-        return;
-      }
-      set({ desktopSidebarOpen: true, frontPanel: "palette" });
+    toggleLeftPanel: () => {
+      const next = !get().leftPanelOpen;
+      saveWorkspacePrefs({ leftPanelOpen: next, rightPanelOpen: get().rightPanelOpen });
+      set({ leftPanelOpen: next });
     },
-    setMobileDrawerOpen: (open) => {
-      set({ mobileDrawerOpen: open });
+    toggleRightPanel: () => {
+      const next = !get().rightPanelOpen;
+      saveWorkspacePrefs({ leftPanelOpen: get().leftPanelOpen, rightPanelOpen: next });
+      set({ rightPanelOpen: next });
     },
-    toggleChatPanel: () => {
-      if (get().chatOpen) {
-        set({ chatOpen: false });
-        return;
-      }
-      set({ chatOpen: true, frontPanel: "chat" });
-    },
-    setFrontPanel: (panel) => {
-      set({ frontPanel: panel });
+    setMobileSheet: (mobileSheet) => {
+      set({ mobileSheet });
     },
     updateLlmField: (patch) => {
-      set((state) => ({ llm: { ...state.llm, ...patch } }));
+      const next = { ...get().llm, ...patch };
+      saveLlmSettings(next);
+      set({ llm: next, agent: null });
     },
-    saveLlm: () => {
-      saveLlmSettings(get().llm);
-      get().disposeAgent();
-      set({ settingsOpen: false });
+    setSettingsOpen: (settingsOpen) => {
+      set({ settingsOpen });
     },
-    setLibraryOpen: (open) => {
-      set({ libraryOpen: open });
-    },
-    setSettingsOpen: (open) => {
-      set({ settingsOpen: open });
-    },
-    setWelcomeOpen: (open) => {
-      set({ welcomeOpen: open });
+    setResizeOpen: (resizeOpen) => {
+      set({ resizeOpen });
     },
     hydrateApp: () => {
       const llm = loadLlmSettings();
+      const prefs = loadWorkspacePrefs();
       const stored = loadPatternLibraryFromLocalStorage();
       if (stored === null) {
         const library = emptyLibrary();
         savePatternLibraryToLocalStorage(library);
-        set({ hydrated: true, llm, library, welcomeOpen: true });
+        set({
+          hydrated: true,
+          llm,
+          library,
+          leftPanelOpen: prefs.leftPanelOpen,
+          rightPanelOpen: prefs.rightPanelOpen,
+          activeView: "start"
+        });
         return;
       }
-      set({ hydrated: true, llm, library: stored, welcomeOpen: stored.patterns.length === 0 });
+      set({
+        hydrated: true,
+        llm,
+        library: stored,
+        leftPanelOpen: prefs.leftPanelOpen,
+        rightPanelOpen: prefs.rightPanelOpen,
+        activeView: stored.patterns.length === 0 ? "start" : "editor"
+      });
     }
   }))
 );
@@ -167,7 +238,7 @@ if (typeof window !== "undefined") {
       try {
         savePatternLibraryToLocalStorage(library);
       } catch {
-        // Storage can fail when unavailable or full; the in-memory library stays usable.
+        return;
       }
     }
   );

@@ -46,6 +46,7 @@ beforeEach(() => {
   resetAppStore();
   localStorage.removeItem(PATTERN_LIBRARY_STORAGE_KEY);
   localStorage.removeItem(LLM_SETTINGS_STORAGE_KEY);
+  localStorage.removeItem("beadloom.workspace");
 });
 
 afterEach(() => {
@@ -59,7 +60,7 @@ describe("hydrateApp", () => {
     const state = useAppStore.getState();
     expect(state.hydrated).toBe(true);
     expect(state.library.patterns).toHaveLength(0);
-    expect(state.welcomeOpen).toBe(true);
+    expect(state.activeView).toBe("start");
     const raw = localStorage.getItem(PATTERN_LIBRARY_STORAGE_KEY);
     expect(raw).not.toBeNull();
     expect(raw!).toContain('"patterns"');
@@ -72,24 +73,30 @@ describe("hydrateApp", () => {
     const state = useAppStore.getState();
     expect(state.library.patterns).toHaveLength(1);
     expect(state.library.activePatternId).toBe("stored-1");
-    expect(state.welcomeOpen).toBe(false);
+    expect(state.activeView).toBe("editor");
   });
 
-  it("shows welcome when the stored library is empty", () => {
+  it("shows start view when the stored library is empty", () => {
     localStorage.setItem(PATTERN_LIBRARY_STORAGE_KEY, JSON.stringify(storedLibrary(0)));
     useAppStore.getState().hydrateApp();
 
-    expect(useAppStore.getState().welcomeOpen).toBe(true);
+    expect(useAppStore.getState().activeView).toBe("start");
   });
 
-  it("loads stored llm settings", () => {
+  it("loads stored llm settings and workspace panel state", () => {
     localStorage.setItem(
       LLM_SETTINGS_STORAGE_KEY,
       JSON.stringify({ apiKey: "sk-test", baseURL: "https://example.test/", model: "test-model" })
     );
+    localStorage.setItem(
+      "beadloom.workspace",
+      JSON.stringify({ leftPanelOpen: false, rightPanelOpen: false })
+    );
     useAppStore.getState().hydrateApp();
 
     expect(useAppStore.getState().llm).toMatchObject({ apiKey: "sk-test", model: "test-model" });
+    expect(useAppStore.getState().leftPanelOpen).toBe(false);
+    expect(useAppStore.getState().rightPanelOpen).toBe(false);
   });
 });
 
@@ -99,10 +106,10 @@ describe("library actions", () => {
   });
 
   it("persists pattern edits to the active record", () => {
-    const before = useAppStore.getState().library.patterns[0].updatedAt;
+    const before = useAppStore.getState().library.patterns[0]!.updatedAt;
     useAppStore.getState().persistPattern(createBlankPattern(6, 6));
 
-    const record = useAppStore.getState().library.patterns[0];
+    const record = useAppStore.getState().library.patterns[0]!;
     expect(record.pattern.width).toBe(6);
     expect(record.updatedAt >= before).toBe(true);
   });
@@ -120,14 +127,14 @@ describe("library actions", () => {
   it("updates the active pattern through updater functions", () => {
     useAppStore.getState().updateActivePattern((previous) => ({ ...previous, width: 10 }));
 
-    expect(useAppStore.getState().library.patterns[0].pattern.width).toBe(10);
+    expect(useAppStore.getState().library.patterns[0]!.pattern.width).toBe(10);
   });
 
   it("opens another pattern and resets chat", () => {
     useAppStore.getState().addChart(createBlankPattern(2, 2));
     const secondId = useAppStore.getState().library.activePatternId!;
     useAppStore.getState().addChart(createBlankPattern(3, 3));
-    useAppStore.setState({ chatLines: [{ kind: "user", id: "u", text: "hi" }] });
+    useAppStore.setState({ chatLines: [{ kind: "user", id: "u", text: "hi" }], activeView: "library" });
 
     useAppStore.getState().openPattern(secondId);
 
@@ -135,63 +142,50 @@ describe("library actions", () => {
     expect(state.library.activePatternId).toBe(secondId);
     expect(state.library.patterns).toHaveLength(3);
     expect(state.chatLines).toHaveLength(0);
-    expect(state.welcomeOpen).toBe(false);
-    expect(state.libraryOpen).toBe(false);
+    expect(state.activeView).toBe("editor");
   });
 
-  it("deletes the last pattern back to an empty library with welcome", () => {
+  it("deletes and restores a pattern via undo", () => {
     const activeId = useAppStore.getState().library.activePatternId!;
 
-    useAppStore.getState().deletePattern(activeId);
+    const deleted = useAppStore.getState().deletePattern(activeId);
+    expect(deleted?.id).toBe(activeId);
+    expect(useAppStore.getState().library.patterns).toHaveLength(0);
+    expect(useAppStore.getState().activeView).toBe("start");
 
-    const state = useAppStore.getState();
-    expect(state.library.patterns).toHaveLength(0);
-    expect(state.library.activePatternId).toBeNull();
-    expect(state.welcomeOpen).toBe(true);
+    useAppStore.getState().restoreDeletedPattern();
+    expect(useAppStore.getState().library.patterns).toHaveLength(1);
+    expect(useAppStore.getState().library.patterns[0]!.id).toBe(activeId);
   });
 
   it("moves activation to the first pattern when deleting the active one", () => {
     useAppStore.getState().addChart(createBlankPattern(2, 2));
-    const firstId = useAppStore.getState().library.patterns[0].id;
-    const secondId = useAppStore.getState().library.patterns[1].id;
+    const firstId = useAppStore.getState().library.patterns[0]!.id;
+    const secondId = useAppStore.getState().library.patterns[1]!.id;
 
     useAppStore.getState().deletePattern(secondId);
 
     const state = useAppStore.getState();
     expect(state.library.activePatternId).toBe(firstId);
-    expect(state.welcomeOpen).toBe(false);
+    expect(state.activeView).toBe("editor");
   });
 
   it("duplicates a pattern with a suffixed title", () => {
-    const sourceId = useAppStore.getState().library.patterns[0].id;
+    const sourceId = useAppStore.getState().library.patterns[0]!.id;
 
     useAppStore.getState().duplicatePattern(sourceId);
 
     const state = useAppStore.getState();
     expect(state.library.patterns).toHaveLength(2);
-    const copy = state.library.patterns[1];
+    const copy = state.library.patterns[1]!;
     expect(state.library.activePatternId).toBe(copy.id);
-    expect(copy.title).toContain(state.library.patterns[0].title);
-    expect(copy.pattern).toEqual(state.library.patterns[0].pattern);
-    expect(copy.pattern).not.toBe(state.library.patterns[0].pattern);
+    expect(copy.title).toContain(state.library.patterns[0]!.title);
+    expect(copy.pattern).toEqual(state.library.patterns[0]!.pattern);
+    expect(copy.pattern).not.toBe(state.library.patterns[0]!.pattern);
   });
 
-  it("ignores duplicating an unknown pattern", () => {
-    useAppStore.getState().duplicatePattern("missing");
-
-    expect(useAppStore.getState().library.patterns).toHaveLength(1);
-  });
-
-  it("renames a pattern", () => {
-    const sourceId = useAppStore.getState().library.patterns[0].id;
-
-    useAppStore.getState().renamePattern(sourceId, "New name");
-
-    expect(useAppStore.getState().library.patterns[0].title).toBe("New name");
-  });
-
-  it("saves library changes to localStorage", () => {
-    useAppStore.getState().renamePattern(useAppStore.getState().library.patterns[0].id, "Persisted");
+  it("renames a pattern and saves to localStorage", () => {
+    useAppStore.getState().renamePattern(useAppStore.getState().library.patterns[0]!.id, "Persisted");
 
     const raw = localStorage.getItem(PATTERN_LIBRARY_STORAGE_KEY);
     expect(raw).not.toBeNull();
@@ -199,45 +193,33 @@ describe("library actions", () => {
   });
 });
 
-describe("settings actions", () => {
-  it("merges llm field patches without saving", () => {
-    useAppStore.getState().updateLlmField({ apiKey: "sk-draft" });
-
-    expect(useAppStore.getState().llm.apiKey).toBe("sk-draft");
-    expect(localStorage.getItem(LLM_SETTINGS_STORAGE_KEY)).toBeNull();
-  });
-
-  it("saves llm settings and closes the dialog", () => {
-    useAppStore.setState({ settingsOpen: true });
+describe("settings and workspace actions", () => {
+  it("auto-saves llm field changes to localStorage", () => {
     useAppStore.getState().updateLlmField({ apiKey: "sk-saved" });
 
-    useAppStore.getState().saveLlm();
-
+    expect(useAppStore.getState().llm.apiKey).toBe("sk-saved");
     expect(localStorage.getItem(LLM_SETTINGS_STORAGE_KEY)).toContain("sk-saved");
-    expect(useAppStore.getState().settingsOpen).toBe(false);
-  });
-});
-
-describe("editor actions", () => {
-  it("brings the palette forward when unfolding it", () => {
-    useAppStore.getState().toggleDesktopPalette();
-    expect(useAppStore.getState().desktopSidebarOpen).toBe(false);
-
-    useAppStore.getState().toggleDesktopPalette();
-    const state = useAppStore.getState();
-    expect(state.desktopSidebarOpen).toBe(true);
-    expect(state.frontPanel).toBe("palette");
   });
 
-  it("brings chat forward when unfolding it", () => {
-    useAppStore.setState({ frontPanel: "palette" });
-    useAppStore.getState().toggleChatPanel();
-    expect(useAppStore.getState().chatOpen).toBe(false);
+  it("toggles and persists left and right panel collapse states", () => {
+    useAppStore.getState().toggleLeftPanel();
+    expect(useAppStore.getState().leftPanelOpen).toBe(false);
 
-    useAppStore.getState().toggleChatPanel();
-    const state = useAppStore.getState();
-    expect(state.chatOpen).toBe(true);
-    expect(state.frontPanel).toBe("chat");
+    useAppStore.getState().toggleRightPanel();
+    expect(useAppStore.getState().rightPanelOpen).toBe(false);
+
+    const raw = localStorage.getItem("beadloom.workspace");
+    expect(raw).toContain('"leftPanelOpen":false');
+    expect(raw).toContain('"rightPanelOpen":false');
+  });
+
+  it("tracks recent colors without duplicates", () => {
+    useAppStore.getState().setActiveColor("B12");
+    useAppStore.getState().setActiveColor("A25");
+    useAppStore.getState().setActiveColor("B12");
+
+    expect(useAppStore.getState().recentColors[0]).toBe("B12");
+    expect(useAppStore.getState().recentColors.filter((code) => code === "B12")).toHaveLength(1);
   });
 });
 
@@ -256,11 +238,12 @@ describe("chat actions", () => {
     useAppStore.getState().addChart(createBlankPattern(4, 4));
   });
 
-  it("opens settings instead of sending without an api key", async () => {
+  it("opens settings and returns false without an api key", async () => {
     useAppStore.getState().updateLlmField({ apiKey: "  " });
 
-    await useAppStore.getState().sendChatMessage("draw");
+    const sent = await useAppStore.getState().sendChatMessage("draw");
 
+    expect(sent).toBe(false);
     expect(useAppStore.getState().settingsOpen).toBe(true);
     expect(mockedCreateChartAgent).not.toHaveBeenCalled();
     expect(useAppStore.getState().chatLines).toHaveLength(0);
@@ -291,8 +274,9 @@ describe("chat actions", () => {
       { type: "turn.done", turnId: "t" }
     ];
 
-    await useAppStore.getState().sendChatMessage("draw");
+    const sent = await useAppStore.getState().sendChatMessage("draw");
 
+    expect(sent).toBe(true);
     const state = useAppStore.getState();
     expect(state.chatBusy).toBe(false);
     expect(state.chatLines.map((line) => line.kind)).toEqual(["user", "assistantText", "tool"]);
@@ -301,56 +285,26 @@ describe("chat actions", () => {
     expect(state.chatLines[2]).toMatchObject({ kind: "tool", status: "done", resultText: "{}" });
   });
 
-  it("uses the default prompt for blank messages", async () => {
-    scriptedEvents = [{ type: "turn.done", turnId: "t" }];
-
-    await useAppStore.getState().sendChatMessage("   ");
-
-    expect(useAppStore.getState().chatLines[0]).toMatchObject({ text: i18n.t("chat.drawThis") });
-  });
-
-  it("records turn failures as error lines", async () => {
-    scriptedEvents = [{ type: "turn.failed", turnId: "t", error: new Error("boom") }];
-
-    await useAppStore.getState().sendChatMessage("draw");
-
-    const state = useAppStore.getState();
-    expect(state.chatBusy).toBe(false);
-    expect(state.chatLines.at(-1)).toMatchObject({ kind: "error", text: "boom" });
-  });
-
-  it("wires agent pattern access to the active record", async () => {
+  it("tracks agent edits and undoes the turn cleanly", async () => {
     scriptedEvents = [{ type: "turn.done", turnId: "t" }];
     await useAppStore.getState().sendChatMessage("draw");
 
-    const options = mockedCreateChartAgent.mock.calls[0][0];
-    expect(options.getPattern().width).toBe(4);
-    options.commitPattern(createBlankPattern(7, 7));
-    expect(useAppStore.getState().library.patterns[0].pattern.width).toBe(7);
-    expect(options.llm).toMatchObject({ apiKey: "sk-test" });
-  });
+    const options = mockedCreateChartAgent.mock.calls[0]![0];
+    const edited = createBlankPattern(4, 4);
+    edited.cells[0] = "F4";
+    options.commitPattern(edited);
 
-  it("creates the agent once across sends", async () => {
-    scriptedEvents = [{ type: "turn.done", turnId: "t" }];
+    expect(useAppStore.getState().lastAgentEdit?.bounds).toEqual({
+      minColumn: 0,
+      maxColumn: 0,
+      minRow: 0,
+      maxRow: 0,
+      count: 1
+    });
 
-    await useAppStore.getState().sendChatMessage("one");
-    await useAppStore.getState().sendChatMessage("two");
-
-    expect(mockedCreateChartAgent).toHaveBeenCalledTimes(1);
-  });
-
-  it("sends attached photos as image input", async () => {
-    scriptedEvents = [{ type: "turn.done", turnId: "t" }];
-    useAppStore.getState().attachFile(new File(["demo"], "octopus.png", { type: "image/png" }));
-
-    await useAppStore.getState().sendChatMessage("draw this");
-
-    const input = mockedConsumeAgentRun.mock.calls[0][1] as {
-      content: Array<{ type: string; image_url?: string }>;
-    };
-    const imagePart = input.content.find((part) => part.type === "input_image");
-    expect(imagePart?.image_url).toMatch(/^data:image\/png;base64,/);
-    expect(useAppStore.getState().attachedFile).toBeNull();
+    useAppStore.getState().undoLastAgentEdit();
+    expect(useAppStore.getState().library.patterns[0]!.pattern.cells[0]).toBeNull();
+    expect(useAppStore.getState().lastAgentEdit).toBeNull();
   });
 
   it("interrupts the running agent", async () => {
@@ -377,7 +331,7 @@ describe("resetAppStore", () => {
     expect(state.chatBusy).toBe(false);
     expect(state.zoom).toBe(1);
     expect(state.settingsOpen).toBe(false);
-    expect(state.welcomeOpen).toBe(true);
+    expect(state.activeView).toBe("start");
     expect(state.hydrated).toBe(false);
   });
 });

@@ -5,7 +5,7 @@ const basePath = computePublicBasePath();
 const optionalSchemaStub = "./src/lib/optional-schema-stub.ts";
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@apeira/core", "@beadloom/core", "@beadloom/palettes", "@beadloom/ui", "@shadcn/react"],
+  transpilePackages: ["@apeira/core", "@beadloom/core", "@beadloom/palettes", "@beadloom/ui"],
   output: "export",
   images: {
     unoptimized: true

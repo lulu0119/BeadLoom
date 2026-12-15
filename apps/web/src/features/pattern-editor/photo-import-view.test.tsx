@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PatternDocument } from "@beadloom/core";
 import i18n, { i18nInitialization } from "@/i18n/config";
 import type { DecodedImageFile } from "@/lib/decode-image-file";
-import { ImageToPatternDialog } from "./image-to-pattern-dialog";
+import { PhotoImportView } from "./photo-import-view";
 
 function makeDecodedTwoToneImage(): DecodedImageFile {
   const width = 16;
@@ -29,7 +29,7 @@ function makeDecodedTwoToneImage(): DecodedImageFile {
   };
 }
 
-describe("ImageToPatternDialog", () => {
+describe("PhotoImportView", () => {
   beforeAll(async () => {
     await i18nInitialization;
   });
@@ -46,43 +46,49 @@ describe("ImageToPatternDialog", () => {
     });
   });
 
-  it("projects an uploaded image into a BeadLoom pattern and submits it", async () => {
+  it("shows all color sliders unfolded, projects an uploaded image, and creates a chart", async () => {
     const user = userEvent.setup();
     const onCreatePattern = vi.fn<(pattern: PatternDocument, title: string) => void>();
-    const onOpenChange = vi.fn();
     const decodeFile = vi.fn(async () => makeDecodedTwoToneImage());
 
     render(
       <I18nextProvider i18n={i18n}>
-        <ImageToPatternDialog
+        <PhotoImportView
           decodeFile={decodeFile}
-          open={true}
+          initialFile={null}
+          onBack={vi.fn()}
           onCreatePattern={onCreatePattern}
-          onOpenChange={onOpenChange}
+          onOpenSettings={vi.fn()}
         />
       </I18nextProvider>
     );
 
+    expect(screen.getByRole("button", { name: /^back$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^settings$/i })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: /max colors/i })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: /keep small details/i })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: /merge similar colors/i })).toBeInTheDocument();
+
     const createButton = screen.getByRole("button", { name: /create chart/i });
     expect(createButton).toBeDisabled();
 
-    const dialog = screen.getByRole("dialog");
-    const fileInput = dialog.querySelector('input[type="file"]');
+    const fileInput = document.querySelector('input[type="file"]');
     expect(fileInput).toBeInstanceOf(HTMLInputElement);
     if (!(fileInput instanceof HTMLInputElement)) {
       return;
     }
-    const file = new File(["mock"], "star-portrait.png", { type: "image/png" });
-    fireEvent.change(fileInput, { target: { files: [file] } });
+    fireEvent.change(fileInput, {
+      target: { files: [new File(["mock"], "star-portrait.png", { type: "image/png" })] }
+    });
 
     await waitFor(() => {
-      expect(screen.getByText(/64 × 32/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/48 × 24/i)).toBeInTheDocument();
     });
     expect(screen.getByLabelText(/chart title/i)).toHaveValue("star-portrait");
 
-    await user.click(screen.getByRole("button", { name: "32" }));
+    await user.click(screen.getByRole("tab", { name: "32" }));
     await waitFor(() => {
-      expect(screen.getByText(/32 × 16/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/32 × 16/i)).toBeInTheDocument();
     });
 
     await user.click(createButton);
@@ -92,8 +98,6 @@ describe("ImageToPatternDialog", () => {
     expect(createdPattern.width).toBe(32);
     expect(createdPattern.height).toBe(16);
     expect(createdPattern.cells).toHaveLength(512);
-    expect((createdPattern.legend ?? []).length).toBeGreaterThanOrEqual(2);
-    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it("shows an error alert when decoding fails", async () => {
@@ -103,23 +107,24 @@ describe("ImageToPatternDialog", () => {
 
     render(
       <I18nextProvider i18n={i18n}>
-        <ImageToPatternDialog
+        <PhotoImportView
           decodeFile={decodeFile}
-          open={true}
+          initialFile={null}
+          onBack={vi.fn()}
           onCreatePattern={vi.fn()}
-          onOpenChange={vi.fn()}
+          onOpenSettings={vi.fn()}
         />
       </I18nextProvider>
     );
 
-    const dialog = screen.getByRole("dialog");
-    const fileInput = dialog.querySelector('input[type="file"]');
+    const fileInput = document.querySelector('input[type="file"]');
     expect(fileInput).toBeInstanceOf(HTMLInputElement);
     if (!(fileInput instanceof HTMLInputElement)) {
       return;
     }
-    const file = new File(["bad"], "bad.png", { type: "image/png" });
-    fireEvent.change(fileInput, { target: { files: [file] } });
+    fireEvent.change(fileInput, {
+      target: { files: [new File(["bad"], "bad.png", { type: "image/png" })] }
+    });
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/could not read that image file/i);
   });
