@@ -22,3 +22,6 @@ coverage
 
 # vercel
 .vercel
+
+# artideck
+.artideck/
