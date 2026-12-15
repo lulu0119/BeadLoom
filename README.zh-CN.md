@@ -24,6 +24,8 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-ready-3178c6" />
 </p>
 
+![豆织工坊编辑器中的 32×32 湖畔落日拼豆图纸、调色板和对话面板](./docs/screenshots/editor-zh.png)
+
 ## 豆织工坊是什么？
 
 豆织工坊（BeadLoom）是以代理为入口的拼豆图纸编辑器。打开就是 32×32 空白图纸和对话。直接说想画什么，或把照片拖进输入框——代理用的绘制工具与人手工具相同。

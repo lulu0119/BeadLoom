@@ -69,9 +69,33 @@ export const en = {
   },
   welcome: {
     title: "New chart",
-    description: "Choose the bead grid size. Width and height are independent. Attach a reference photo later in chat if the agent should look at one.",
+    description: "Choose a blank grid size or start from an image.",
     createBlank: "Create blank chart",
     cancel: "Back to chart"
+  },
+  imageImport: {
+    title: "Image to chart",
+    choose: "Choose an image",
+    replace: "Change image",
+    invalid: "Could not read this image. Choose a PNG, JPEG or WebP file.",
+    failed: "Conversion failed. Try another image.",
+    loading: "Preparing preview…",
+    original: "Original",
+    preview: "Chart preview",
+    sizeError: "Width and height must be between 1 and {{max}}.",
+    lock: "Lock aspect ratio",
+    mode: "Sampling",
+    pixel: "Pixel art",
+    illustration: "Illustration",
+    photo: "Photo",
+    colors: "Max colors",
+    unlimited: "All",
+    denoise: "Denoise",
+    background: "Remove solid background",
+    summary: "{{beads}} beads · {{colors}} colors",
+    empty: "No beads. Adjust the settings or choose another image.",
+    create: "Create chart",
+    cancel: "Cancel"
   },
   workspace: {
     tools: {

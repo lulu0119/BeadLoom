@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppToaster } from "@/app/app-toaster";
 import i18n, { i18nInitialization, LANGUAGE_STORAGE_KEY } from "@/i18n/config";
-import { PATTERN_LIBRARY_STORAGE_KEY } from "@/lib/pattern-storage";
+import { loadPatternLibraryFromLocalStorage, PATTERN_LIBRARY_STORAGE_KEY } from "@/lib/pattern-storage";
 import { resetAppStore } from "./app-store";
 import { BeadloomApp } from "./beadloom-app";
 
@@ -74,6 +74,41 @@ describe("BeadLoom editor shell", () => {
     expect(screen.queryByLabelText(/editable bead pattern/i)).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/what should we draw/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /choose a photo/i })).not.toBeInTheDocument();
+  });
+
+  it("previews images locally and only adds a new record after confirmation", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue({ width: 2, height: 1, close: vi.fn() }));
+    renderApp();
+    await enterBlankChart();
+    const original = localStorage.getItem(PATTERN_LIBRARY_STORAGE_KEY);
+    async function preview() {
+      await user.click(screen.getByRole("button", { name: "Image to chart" }));
+      const dialog = within(await screen.findByRole("dialog"));
+      await user.upload(dialog.getByLabelText("Choose an image"), new File(["image"], "lake.png", { type: "image/png" }));
+      expect(await dialog.findByText(/512 beads/)).toBeInTheDocument();
+      return dialog;
+    }
+
+    const first = await preview();
+    await user.click(first.getByRole("button", { name: "Cancel" }));
+    expect(localStorage.getItem(PATTERN_LIBRARY_STORAGE_KEY)).toBe(original);
+    const dialog = await preview();
+    const create = dialog.getByRole("button", { name: "Create chart" });
+    const width = dialog.getByRole("textbox", { name: "Width" });
+    fireEvent.change(width, { target: { value: "257" } });
+    expect(create).toBeDisabled();
+    fireEvent.change(width, { target: { value: "12" } });
+    expect(dialog.getByRole("textbox", { name: "Height" })).toHaveValue("6");
+    expect(await dialog.findByText(/72 beads/)).toBeInTheDocument();
+    await user.click(create);
+    const library = loadPatternLibraryFromLocalStorage();
+    expect(library?.patterns).toMatchObject([
+      { title: "Untitled pattern", pattern: { width: 32, height: 32 } },
+      { title: "lake", pattern: { width: 12, height: 6 } }
+    ]);
+    expect(library?.activePatternId).toBe(library?.patterns[1].id);
+    expect(screen.getByRole("textbox", { name: "Width" })).toHaveValue("12");
   });
 
   it("creates a blank chart and shows separate width and height fields without apply", async () => {
@@ -279,7 +314,10 @@ function getCanvasContext(contextId: string): CanvasRenderingContext2D | null {
     setLineDash: vi.fn(),
     setTransform: vi.fn(),
     drawImage: vi.fn(),
-    getImageData: vi.fn(),
+    putImageData: vi.fn(),
+    getImageData: vi.fn(() => ({
+      width: 2, height: 1, data: new Uint8ClampedArray([255, 0, 0, 255, 0, 0, 255, 255])
+    })),
     imageSmoothingEnabled: false,
     fillStyle: "",
     font: "",

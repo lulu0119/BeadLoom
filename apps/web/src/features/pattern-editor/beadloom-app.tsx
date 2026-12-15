@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createBlankPattern, resizePattern } from "@beadloom/core";
 import { defaultPalette } from "@beadloom/palettes";
-import { FolderOpen, Settings } from "lucide-react";
+import { FolderOpen, ImagePlus, Settings } from "lucide-react";
 import Image from "next/image";
 import { useTranslation } from "react-i18next";
 import {
@@ -41,8 +41,10 @@ import { ChartZoomGroup } from "./chart-zoom-group";
 import { DEFAULT_CHART_SIZE, parseChartDimension } from "./chart-size";
 import { ChartWelcome } from "./chart-welcome";
 import { LanguageSwitcher } from "./language-switcher";
+import { ImageImportDialog } from "./image-import-dialog";
 import { selectActivePattern, selectActiveRecord } from "./library-slice";
 import { PatternEditorWorkspace } from "./pattern-editor-workspace";
+import { CHART_ZOOM_STEPS, createCanvasLayout } from "./pattern-editor-utils";
 import { PatternLibraryDialog } from "./pattern-library-dialog";
 
 export function BeadloomApp(): ReactElement {
@@ -71,6 +73,7 @@ export function BeadloomApp(): ReactElement {
   const pattern = useAppStore(selectActivePattern);
   const [widthDraft, setWidthDraft] = useState(String(DEFAULT_CHART_SIZE));
   const [heightDraft, setHeightDraft] = useState(String(DEFAULT_CHART_SIZE));
+  const [importOpen, setImportOpen] = useState(false);
 
   const showWelcome = hydrated && (welcomeOpen || activeRecord === null);
   const showEditor = hydrated && !showWelcome && activeRecord !== null && pattern !== null;
@@ -141,12 +144,12 @@ export function BeadloomApp(): ReactElement {
     <TooltipProvider>
       <div className="relative min-h-0 flex-1 overflow-hidden">
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 p-[var(--chrome-inset)]">
-        <div className="glass-panel pointer-events-auto flex h-12 items-center justify-between gap-3 rounded-[var(--chrome-radius)] px-3">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="glass-panel pointer-events-auto flex h-12 items-center justify-between gap-1 rounded-[var(--chrome-radius)] px-1 sm:gap-3 sm:px-3">
+          <div className={showEditor ? "hidden items-center gap-2 min-[430px]:flex" : "flex items-center gap-2"}>
             <Image alt={t("header.logoAlt")} height={28} src={publicPath("/android-chrome-192x192.png")} width={28} />
-            <h1 className="shrink-0 text-base font-semibold tracking-tight">{t("meta.title")}</h1>
+            <h1 className={showEditor ? "hidden text-base font-semibold sm:block" : "text-base font-semibold"}>{t("meta.title")}</h1>
           </div>
-          <div className="flex h-8 min-w-0 shrink-0 items-center gap-1">
+          <div className="ml-auto flex h-8 min-w-0 items-center gap-1">
             {showEditor ? (
               <>
                 <ChartSizeGroup
@@ -160,6 +163,17 @@ export function BeadloomApp(): ReactElement {
                   onWidthChange={setWidthDraft}
                 />
                 <ChartZoomGroup zoom={zoom} onZoomChange={setZoom} />
+                <Tooltip>
+                  <TooltipTrigger
+                    type="button"
+                    className="hover:bg-accent inline-flex size-8 items-center justify-center rounded-lg"
+                    aria-label={t("imageImport.title")}
+                    onClick={() => setImportOpen(true)}
+                  >
+                    <ImagePlus className="size-4" />
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">{t("imageImport.title")}</TooltipContent>
+                </Tooltip>
               </>
             ) : null}
             <Tooltip>
@@ -190,6 +204,7 @@ export function BeadloomApp(): ReactElement {
       {showWelcome ? (
         <ChartWelcome
           canCancel={activeRecord !== null}
+          onImportImage={() => setImportOpen(true)}
           onCancel={() => setWelcomeOpen(false)}
           onStartBlank={handleStartBlank}
         />
@@ -199,6 +214,24 @@ export function BeadloomApp(): ReactElement {
           pattern={pattern}
           onAppStatus={onAppStatus}
           overlay={<ChartChatPanel />}
+        />
+      ) : null}
+      {importOpen ? (
+        <ImageImportDialog
+          onClose={() => setImportOpen(false)}
+          onCreate={(chart, title) => {
+            const { chatOpen, toggleChatPanel } = useAppStore.getState();
+            const compact = window.innerWidth < 768;
+            if (compact && chatOpen) toggleChatPanel();
+            const zoom = CHART_ZOOM_STEPS.findLast((step) => {
+              const layout = createCanvasLayout(chart, step);
+              return step <= 1 && layout.width <= window.innerWidth - (compact ? 24 : 420)
+                && layout.height <= window.innerHeight - 96;
+            });
+            setZoom(zoom ?? CHART_ZOOM_STEPS[0]);
+            addChart(chart, title);
+            setImportOpen(false);
+          }}
         />
       ) : null}
       <PatternLibraryDialog

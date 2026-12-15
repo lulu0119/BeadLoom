@@ -15,7 +15,7 @@ export type LibrarySlice = {
   updateActivePattern: (
     next: PatternDocument | ((previous: PatternDocument) => PatternDocument)
   ) => void;
-  addChart: (pattern: PatternDocument) => void;
+  addChart: (pattern: PatternDocument, title?: string) => void;
   openPattern: (patternId: string) => void;
   deletePattern: (patternId: string) => void;
   duplicatePattern: (patternId: string) => void;
@@ -87,8 +87,8 @@ export const createLibrarySlice: StateCreator<
     }
     get().persistPattern(typeof next === "function" ? next(pattern) : next);
   },
-  addChart: (pattern) => {
-    const record = createRecord(pattern, i18n.t("library.defaultTitle"));
+  addChart: (pattern, title) => {
+    const record = createRecord(pattern, title?.trim() || i18n.t("library.defaultTitle"));
     get().resetChat();
     set((state) => ({
       library: {
