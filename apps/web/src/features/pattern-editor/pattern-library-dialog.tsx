@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { Copy, Download, ImageDown, Trash2, Upload } from "lucide-react";
+import { Copy, Download, ImageDown, ImagePlus, Trash2, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { PatternDocument } from "@beadloom/core";
 import { defaultPalette } from "@beadloom/palettes";
@@ -61,6 +61,7 @@ export type PatternLibraryDialogProps = {
   onExportJson: (patternId: string) => void;
   onExportPng: (patternId: string) => void;
   onNewChart: () => void;
+  onImportImage: () => void;
 };
 
 function PatternThumbnail({ pattern }: { pattern: PatternDocument }): ReactElement {
@@ -101,7 +102,8 @@ export function PatternLibraryDialog({
   onImportJsonFile,
   onExportJson,
   onExportPng,
-  onNewChart
+  onNewChart,
+  onImportImage
 }: PatternLibraryDialogProps): ReactElement {
   const { t } = useTranslation();
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -277,6 +279,17 @@ export function PatternLibraryDialog({
               }}
             >
               {t("library.newChart")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                onOpenChange(false);
+                onImportImage();
+              }}
+            >
+              <ImagePlus className="mr-2 h-4 w-4" aria-hidden="true" />
+              {t("library.importImage")}
             </Button>
             <Button
               type="button"

@@ -22,6 +22,7 @@ export const zh = {
     librarySaveFailed: "无法将图纸写入浏览器存储。请在图库中把重要图纸导出为文件。",
     patternImportInvalid: "该文件不是有效的豆织工坊图纸导出。",
     patternImported: "图纸文件已加入本地库。",
+    patternCreatedFromImage: "已从图片生成拼豆图纸。",
     exportPngFailed: "PNG 导出失败。"
   },
   chat: {
@@ -70,7 +71,24 @@ export const zh = {
     title: "新建图纸",
     description: "选择拼豆网格尺寸。宽和高互不影响。若要代理对照照片，稍后再在对话里附上参考图。",
     createBlank: "创建空白图纸",
+    fromImage: "从图片生成",
     cancel: "回到图纸"
+  },
+  imageImport: {
+    title: "从图片生成拼豆图纸",
+    description: "在浏览器本地使用 PAP 像素块投影与 BeadLoom 291 色 k-medoids 选色，实时生成可编辑图纸。",
+    dropPrompt: "拖放图片到这里，或选择本地图片",
+    selectFile: "选择图片",
+    replaceFile: "更换图片",
+    decodeFailed: "无法读取该图片文件，请换一张 PNG、JPG 或 WebP 图片。",
+    chartTitle: "图纸标题",
+    gridSize: "网格尺寸",
+    lockAspect: "锁定比例",
+    maxColors: "最大色数",
+    diversity: "小细节保留",
+    minDeltaE: "合并相近色",
+    summary: "{{width}} × {{height}} · {{colors}} 色 · {{beads}} 颗豆",
+    createChart: "生成图纸"
   },
   workspace: {
     tools: {
@@ -130,6 +148,7 @@ export const zh = {
     confirmDelete: "确定从本浏览器删除该图纸？",
     importJson: "导入图纸文件",
     importSavedHint: "选择此前从此应用导出的 JSON 图纸。",
+    importImage: "从图片生成",
     newChart: "新建图纸",
     done: "完成",
     defaultTitle: "未命名图纸",

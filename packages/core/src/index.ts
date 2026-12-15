@@ -1,9 +1,16 @@
 import { rgbToHex as paletteRgbToHex, rgbToHsl, rgbToLab, type BeadColor, type RgbColor } from "@beadloom/palettes";
 
 import { buildLegend, type PatternLegendItem } from "./build-legend";
+import {
+  fitPatternDimensions,
+  projectImageToPattern,
+  type ImageProjectionOptions,
+  type ImageProjectionResult,
+  type RgbaImageData
+} from "./pap-projection";
 
-export type { PatternLegendItem };
-export { buildLegend };
+export type { ImageProjectionOptions, ImageProjectionResult, PatternLegendItem, RgbaImageData };
+export { buildLegend, fitPatternDimensions, projectImageToPattern };
 
 export const MAX_PATTERN_SIZE = 256;
 

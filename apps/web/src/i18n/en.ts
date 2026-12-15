@@ -23,6 +23,7 @@ export const en = {
     librarySaveFailed: "Could not write patterns to browser storage. Export important charts as a file from the library.",
     patternImportInvalid: "That file is not a valid BeadLoom chart export.",
     patternImported: "Chart file added to your library.",
+    patternCreatedFromImage: "Bead chart generated from image.",
     exportPngFailed: "PNG export failed."
   },
   chat: {
@@ -71,7 +72,24 @@ export const en = {
     title: "New chart",
     description: "Choose the bead grid size. Width and height are independent. Attach a reference photo later in chat if the agent should look at one.",
     createBlank: "Create blank chart",
+    fromImage: "From image",
     cancel: "Back to chart"
+  },
+  imageImport: {
+    title: "Generate chart from image",
+    description: "Runs locally in your browser with PAP block projection and BeadLoom 291-color k-medoids palette selection.",
+    dropPrompt: "Drop an image here or pick a file",
+    selectFile: "Select image",
+    replaceFile: "Change image",
+    decodeFailed: "Could not read that image file. Try a PNG, JPG, or WebP image.",
+    chartTitle: "Chart title",
+    gridSize: "Grid size",
+    lockAspect: "Lock aspect",
+    maxColors: "Max colors",
+    diversity: "Keep small details",
+    minDeltaE: "Merge similar colors",
+    summary: "{{width}} × {{height}} · {{colors}} colors · {{beads}} beads",
+    createChart: "Create chart"
   },
   workspace: {
     tools: {
@@ -132,6 +150,7 @@ export const en = {
     confirmDelete: "Delete this pattern from this browser?",
     importJson: "Import chart file",
     importSavedHint: "Choose a BeadLoom JSON chart exported from this app.",
+    importImage: "From image",
     newChart: "New chart",
     done: "Done",
     defaultTitle: "Untitled pattern",

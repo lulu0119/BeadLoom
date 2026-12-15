@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
-import { createBlankPattern, resizePattern } from "@beadloom/core";
+import { createBlankPattern, resizePattern, type PatternDocument } from "@beadloom/core";
 import { defaultPalette } from "@beadloom/palettes";
 import { FolderOpen, Settings } from "lucide-react";
 import Image from "next/image";
@@ -40,6 +40,7 @@ import { ChartSizeGroup } from "./chart-size-group";
 import { ChartZoomGroup } from "./chart-zoom-group";
 import { DEFAULT_CHART_SIZE, parseChartDimension } from "./chart-size";
 import { ChartWelcome } from "./chart-welcome";
+import { ImageToPatternDialog } from "./image-to-pattern-dialog";
 import { LanguageSwitcher } from "./language-switcher";
 import { selectActivePattern, selectActiveRecord } from "./library-slice";
 import { PatternEditorWorkspace } from "./pattern-editor-workspace";
@@ -71,6 +72,7 @@ export function BeadloomApp(): ReactElement {
   const pattern = useAppStore(selectActivePattern);
   const [widthDraft, setWidthDraft] = useState(String(DEFAULT_CHART_SIZE));
   const [heightDraft, setHeightDraft] = useState(String(DEFAULT_CHART_SIZE));
+  const [imageImportOpen, setImageImportOpen] = useState(false);
 
   const showWelcome = hydrated && (welcomeOpen || activeRecord === null);
   const showEditor = hydrated && !showWelcome && activeRecord !== null && pattern !== null;
@@ -95,6 +97,12 @@ export function BeadloomApp(): ReactElement {
   function handleStartBlank(width: number, height: number): void {
     setZoom(1);
     addChart(createBlankPattern(width, height));
+  }
+
+  function handleCreateFromImage(nextPattern: PatternDocument, title: string): void {
+    setZoom(1);
+    addChart(nextPattern, title);
+    onAppStatus({ tone: "muted", key: "status.patternCreatedFromImage" });
   }
 
   function handleNewChart(): void {
@@ -191,6 +199,7 @@ export function BeadloomApp(): ReactElement {
         <ChartWelcome
           canCancel={activeRecord !== null}
           onCancel={() => setWelcomeOpen(false)}
+          onImportImage={() => setImageImportOpen(true)}
           onStartBlank={handleStartBlank}
         />
       ) : null}
@@ -205,6 +214,7 @@ export function BeadloomApp(): ReactElement {
         activePatternId={library.activePatternId}
         open={libraryOpen}
         patterns={library.patterns}
+        onImportImage={() => setImageImportOpen(true)}
         onNewChart={handleNewChart}
         onDeletePattern={deletePattern}
         onDuplicatePattern={duplicatePattern}
@@ -286,6 +296,11 @@ export function BeadloomApp(): ReactElement {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ImageToPatternDialog
+        open={imageImportOpen}
+        onCreatePattern={handleCreateFromImage}
+        onOpenChange={setImageImportOpen}
+      />
       </div>
     </TooltipProvider>
   );
