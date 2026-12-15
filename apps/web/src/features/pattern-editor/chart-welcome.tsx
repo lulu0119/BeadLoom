@@ -2,6 +2,7 @@
 
 import { useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
+import { ImagePlus } from "lucide-react";
 import { Button } from "@beadloom/ui";
 import { DEFAULT_CHART_SIZE, parseChartDimension } from "./chart-size";
 import { ChartSizeGroup } from "./chart-size-group";
@@ -9,10 +10,11 @@ import { ChartSizeGroup } from "./chart-size-group";
 type ChartWelcomeProps = {
   canCancel: boolean;
   onCancel: () => void;
+  onImportImage: () => void;
   onStartBlank: (width: number, height: number) => void;
 };
 
-export function ChartWelcome({ canCancel, onCancel, onStartBlank }: ChartWelcomeProps): ReactElement {
+export function ChartWelcome({ canCancel, onCancel, onImportImage, onStartBlank }: ChartWelcomeProps): ReactElement {
   const { t } = useTranslation();
   const [widthDraft, setWidthDraft] = useState(String(DEFAULT_CHART_SIZE));
   const [heightDraft, setHeightDraft] = useState(String(DEFAULT_CHART_SIZE));
@@ -53,6 +55,10 @@ export function ChartWelcome({ canCancel, onCancel, onStartBlank }: ChartWelcome
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <Button type="button" onClick={handleCreate}>
             {t("welcome.createBlank")}
+          </Button>
+          <Button type="button" variant="outline" onClick={onImportImage}>
+            <ImagePlus />
+            {t("imageImport.title")}
           </Button>
           {canCancel ? (
             <Button type="button" variant="ghost" onClick={onCancel}>
