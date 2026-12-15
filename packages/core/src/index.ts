@@ -1,7 +1,10 @@
 import { rgbToHex as paletteRgbToHex, rgbToHsl, rgbToLab, type BeadColor, type RgbColor } from "@beadloom/palettes";
 
 import { buildLegend, type PatternLegendItem } from "./build-legend";
+import { imageToCells, type ImageConversionOptions, type SourceImage } from "./image-conversion";
+import { nearestLabColor } from "./lab";
 
+export type { ImageConversionOptions, SourceImage };
 export type { PatternLegendItem };
 export { buildLegend };
 
@@ -56,6 +59,12 @@ export function createBlankPattern(width: number, height: number): PatternDocume
   };
 }
 
+export function convertImageToPattern(image: SourceImage, options: ImageConversionOptions): PatternDocument {
+  const pattern = createBlankPattern(options.width, options.height);
+  const cells = imageToCells(image, options);
+  return { ...pattern, cells, legend: buildLegend(cells) };
+}
+
 export function hexToRgb(hex: string): RgbColor {
   if (!/^#[0-9A-Fa-f]{6}$/.test(hex)) {
     throw new Error(`Invalid HEX color ${hex}.`);
@@ -99,6 +108,9 @@ export function readableTextHexOnBackgroundHex(backgroundHex: string): string {
 export function findNearestPaletteColor(source: RgbColor, palette: BeadColor[], matchingSpace: MatchingSpace): BeadColor {
   if (palette.length === 0) {
     throw new Error("Palette must contain at least one color.");
+  }
+  if (matchingSpace === "lab") {
+    return nearestLabColor(rgbToLab(source), palette);
   }
 
   let nearestColor = palette[0];
@@ -303,14 +315,7 @@ export function redoPatternHistory(history: PatternHistory): { pattern: PatternD
   return { pattern: { ...next, history: nextHistory }, history: nextHistory };
 }
 
-function colorDistance(source: RgbColor, color: BeadColor, matchingSpace: MatchingSpace): number {
-  if (matchingSpace === "lab") {
-    const sourceLab = rgbToLab(source);
-    return squaredDistance(
-      [sourceLab.lightness, sourceLab.greenRed, sourceLab.blueYellow],
-      [color.lab.lightness, color.lab.greenRed, color.lab.blueYellow]
-    );
-  }
+function colorDistance(source: RgbColor, color: BeadColor, matchingSpace: "hsl" | "rgb"): number {
   if (matchingSpace === "hsl") {
     const sourceHsl = rgbToHsl(source);
     return squaredDistance(
