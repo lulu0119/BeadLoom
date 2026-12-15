@@ -68,9 +68,33 @@ export const zh = {
   },
   welcome: {
     title: "新建图纸",
-    description: "选择拼豆网格尺寸。宽和高互不影响。若要代理对照照片，稍后再在对话里附上参考图。",
+    description: "选择空白图纸尺寸，或从图片开始。",
     createBlank: "创建空白图纸",
     cancel: "回到图纸"
+  },
+  imageImport: {
+    title: "图片转图纸",
+    choose: "选择图片",
+    replace: "更换图片",
+    invalid: "无法读取图片，请选择 PNG、JPEG 或 WebP 文件。",
+    failed: "转换失败，请尝试其他图片。",
+    loading: "正在生成预览…",
+    original: "原图",
+    preview: "图纸预览",
+    sizeError: "宽和高需为 1 至 {{max}} 之间的整数。",
+    lock: "锁定比例",
+    mode: "采样模式",
+    pixel: "像素画",
+    illustration: "插画",
+    photo: "照片",
+    colors: "最大色数",
+    unlimited: "不限",
+    denoise: "降噪强度",
+    background: "移除纯色背景",
+    summary: "{{beads}} 颗拼豆 · {{colors}} 种颜色",
+    empty: "没有可用的拼豆，请调整参数或更换图片。",
+    create: "生成图纸",
+    cancel: "取消"
   },
   workspace: {
     tools: {
