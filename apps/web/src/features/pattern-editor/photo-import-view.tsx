@@ -9,10 +9,12 @@ import {
   type DragEvent,
   type KeyboardEvent,
   type PointerEvent,
-  type ReactElement
+  type ReactElement,
+  type WheelEvent
 } from "react";
 import {
   ArrowLeftIcon,
+  ChevronDownIcon,
   ImagePlusIcon,
   LockIcon,
   LockOpenIcon,
@@ -34,6 +36,11 @@ import {
   Field,
   FieldLabel,
   Input,
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuSeparator,
+  MenuTrigger,
   PageHeader,
   PageShell,
   PanelSection,
@@ -50,8 +57,36 @@ const DEFAULT_MAX_COLORS = 16;
 const DEFAULT_DIVERSITY = 0.6;
 const DEFAULT_MIN_DELTA_E = 4;
 const SIZE_PRESETS: readonly number[] = [32, 48, 64, 96];
+const MIN_PREVIEW_ZOOM = 0.25;
+const MAX_PREVIEW_ZOOM = 8;
 
 type PreviewMode = "chart" | "original" | "split";
+
+function clampPreviewZoom(value: number): number {
+  return Math.min(MAX_PREVIEW_ZOOM, Math.max(MIN_PREVIEW_ZOOM, Math.round(value * 100) / 100));
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+}
+
+function computeFittedFrame(
+  pattern: Pick<PatternDocument, "width" | "height">,
+  stageWidth: number,
+  stageHeight: number
+): { width: number; height: number } {
+  const availableWidth = Math.max(160, stageWidth - 48);
+  const availableHeight = Math.max(160, stageHeight - 48);
+  const scale = Math.min(availableWidth / pattern.width, availableHeight / pattern.height);
+  return {
+    width: Math.max(1, pattern.width * scale),
+    height: Math.max(1, pattern.height * scale)
+  };
+}
 
 export type PhotoImportViewProps = {
   initialFile: File | null;
@@ -65,26 +100,14 @@ function clampPatternDimension(value: number): number {
   return Math.max(1, Math.min(MAX_PATTERN_SIZE, Math.round(value)));
 }
 
-function previewFrameStyle(pattern: PatternDocument): {
-  aspectRatio: string;
-  width: string;
-  height: string;
-} {
-  return {
-    aspectRatio: `${pattern.width} / ${pattern.height}`,
-    width: pattern.width >= pattern.height ? "min(100%, 480px)" : "auto",
-    height: pattern.height > pattern.width ? "min(100%, 480px)" : "auto"
-  };
-}
-
 function PatternPreviewCanvas({
   pattern,
   paletteByCode,
-  fillContainer = false
+  frameSize
 }: {
   pattern: PatternDocument;
   paletteByCode: Map<string, BeadColor>;
-  fillContainer?: boolean;
+  frameSize?: { width: number; height: number };
 }): ReactElement {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -116,7 +139,7 @@ function PatternPreviewCanvas({
     }
   }, [paletteByCode, pattern]);
 
-  if (fillContainer) {
+  if (frameSize === undefined) {
     return (
       <canvas
         aria-label={`${pattern.width} × ${pattern.height}`}
@@ -130,11 +153,12 @@ function PatternPreviewCanvas({
   return (
     <canvas
       aria-label={`${pattern.width} × ${pattern.height}`}
-      className="max-h-full max-w-full rounded-lg bg-surface shadow-canvas"
+      className="m-auto block shrink-0 rounded-lg bg-surface shadow-canvas"
       ref={canvasRef}
       style={{
         imageRendering: "pixelated",
-        ...previewFrameStyle(pattern)
+        width: frameSize.width,
+        height: frameSize.height
       }}
     />
   );
@@ -145,13 +169,15 @@ function SplitComparePreview({
   paletteByCode,
   sourcePreviewUrl,
   alt,
-  sliderAriaLabel
+  sliderAriaLabel,
+  frameSize
 }: {
   pattern: PatternDocument;
   paletteByCode: Map<string, BeadColor>;
   sourcePreviewUrl: string;
   alt: string;
   sliderAriaLabel: string;
+  frameSize: { width: number; height: number };
 }): ReactElement {
   const frameRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
@@ -171,6 +197,9 @@ function SplitComparePreview({
   }
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>): void {
+    if (event.button !== 0) {
+      return;
+    }
     draggingRef.current = true;
     event.currentTarget.setPointerCapture?.(event.pointerId);
     updateSplitFromClientX(event.clientX);
@@ -184,6 +213,9 @@ function SplitComparePreview({
   }
 
   function handlePointerUp(event: PointerEvent<HTMLDivElement>): void {
+    if (!draggingRef.current) {
+      return;
+    }
     draggingRef.current = false;
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
@@ -206,10 +238,10 @@ function SplitComparePreview({
       aria-valuemax={100}
       aria-valuemin={0}
       aria-valuenow={Math.round(splitPercent)}
-      className="relative max-h-full max-w-full cursor-ew-resize overflow-hidden rounded-lg bg-surface shadow-canvas outline-none select-none touch-none focus-visible:ring-2 focus-visible:ring-primary/50"
+      className="relative m-auto shrink-0 cursor-ew-resize overflow-hidden rounded-lg bg-surface shadow-canvas outline-none select-none touch-none focus-visible:ring-2 focus-visible:ring-primary/50"
       ref={frameRef}
       role="slider"
-      style={previewFrameStyle(pattern)}
+      style={{ width: frameSize.width, height: frameSize.height }}
       tabIndex={0}
       onKeyDown={handleKeyDown}
       onPointerCancel={handlePointerUp}
@@ -217,7 +249,7 @@ function SplitComparePreview({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
     >
-      <PatternPreviewCanvas fillContainer paletteByCode={paletteByCode} pattern={pattern} />
+      <PatternPreviewCanvas paletteByCode={paletteByCode} pattern={pattern} />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
@@ -256,10 +288,13 @@ export function PhotoImportView({
 }: PhotoImportViewProps): ReactElement {
   const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const [decoded, setDecoded] = useState<DecodedImageFile | null>(null);
   const [sourceFileName, setSourceFileName] = useState<string | null>(null);
   const [sourcePreviewUrl, setSourcePreviewUrl] = useState<string | null>(null);
   const [previewMode, setPreviewMode] = useState<PreviewMode>("chart");
+  const [stageSize, setStageSize] = useState({ width: 640, height: 480 });
+  const [previewZoom, setPreviewZoom] = useState(1);
   const [titleDraft, setTitleDraft] = useState("");
   const [widthDraft, setWidthDraft] = useState(String(DEFAULT_MAX_SIDE));
   const [heightDraft, setHeightDraft] = useState(String(DEFAULT_MAX_SIDE));
@@ -286,6 +321,7 @@ export function PhotoImportView({
         setTitleDraft(next.title);
         setWidthDraft(String(fitted.width));
         setHeightDraft(String(fitted.height));
+        setPreviewZoom(1);
         if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
           setSourcePreviewUrl((previous) => {
             if (previous !== null) {
@@ -318,6 +354,7 @@ export function PhotoImportView({
         setTitleDraft(next.title);
         setWidthDraft(String(fitted.width));
         setHeightDraft(String(fitted.height));
+        setPreviewZoom(1);
         if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
           setSourcePreviewUrl((previous) => {
             if (previous !== null) {
@@ -344,6 +381,43 @@ export function PhotoImportView({
       }
     };
   }, [sourcePreviewUrl]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (stage === null) {
+      return;
+    }
+    const updateSize = (): void => {
+      if (stage.clientWidth > 0 && stage.clientHeight > 0) {
+        setStageSize({ width: stage.clientWidth, height: stage.clientHeight });
+      }
+    };
+    updateSize();
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    function handleKeyDown(event: globalThis.KeyboardEvent): void {
+      if (isEditableTarget(event.target) || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      if (event.key === "0") {
+        setPreviewZoom(1);
+      } else if (event.key === "=" || event.key === "+") {
+        setPreviewZoom((previous) => clampPreviewZoom(previous * 1.25));
+      } else if (event.key === "-") {
+        setPreviewZoom((previous) => clampPreviewZoom(previous / 1.25));
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   const targetSize = useMemo(() => {
     const width = parseChartDimension(widthDraft);
@@ -441,6 +515,28 @@ export function PhotoImportView({
     onCreatePattern(projection.pattern, resolvedTitle);
   }
 
+  function handleStageWheel(event: WheelEvent<HTMLDivElement>): void {
+    if (projection === null || event.deltaY === 0) {
+      return;
+    }
+    event.preventDefault();
+    const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+    setPreviewZoom((previous) => clampPreviewZoom(previous * factor));
+  }
+
+  const scaledFrameSize = useMemo(() => {
+    if (projection === null) {
+      return null;
+    }
+    const base = computeFittedFrame(projection.pattern, stageSize.width, stageSize.height);
+    return {
+      width: Math.max(1, Math.round(base.width * previewZoom)),
+      height: Math.max(1, Math.round(base.height * previewZoom))
+    };
+  }, [previewZoom, projection, stageSize.height, stageSize.width]);
+
+  const zoomLabel = previewZoom === 1 ? t("workspace.zoomFit") : `${Math.round(previewZoom * 100)}%`;
+
   return (
     <PageShell>
       <PageHeader
@@ -501,55 +597,91 @@ export function PhotoImportView({
               ) : null}
             </div>
             {projection !== null ? (
-              <SegmentedControl
-                value={previewMode}
-                onValueChange={(value) => setPreviewMode(value as PreviewMode)}
-              >
-                <SegmentedControlItem value="chart">
-                  {t("imageImport.previewChart")}
-                </SegmentedControlItem>
-                <SegmentedControlItem value="original">
-                  {t("imageImport.previewOriginal")}
-                </SegmentedControlItem>
-                <SegmentedControlItem value="split">
-                  {t("imageImport.previewSplit")}
-                </SegmentedControlItem>
-              </SegmentedControl>
+              <div className="flex items-center gap-2">
+                <Menu>
+                  <MenuTrigger
+                    aria-label={t("workspace.chartZoom")}
+                    className="inline-flex h-7 cursor-pointer items-center gap-0.5 rounded-md px-2 text-xs font-medium text-muted-foreground tabular-nums transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    <span>{zoomLabel}</span>
+                    <ChevronDownIcon className="size-3" />
+                  </MenuTrigger>
+                  <MenuPopup align="end">
+                    <MenuItem onClick={() => setPreviewZoom((previous) => clampPreviewZoom(previous * 1.25))}>
+                      <span>{t("workspace.zoomIn")}</span>
+                      <span className="ml-auto pl-4 font-mono text-[11px] text-subtle-foreground">+</span>
+                    </MenuItem>
+                    <MenuItem onClick={() => setPreviewZoom((previous) => clampPreviewZoom(previous / 1.25))}>
+                      <span>{t("workspace.zoomOut")}</span>
+                      <span className="ml-auto pl-4 font-mono text-[11px] text-subtle-foreground">−</span>
+                    </MenuItem>
+                    <MenuSeparator />
+                    <MenuItem onClick={() => setPreviewZoom(1)}>
+                      <span>{t("workspace.zoomFit")}</span>
+                      <span className="ml-auto pl-4 font-mono text-[11px] text-subtle-foreground">0</span>
+                    </MenuItem>
+                  </MenuPopup>
+                </Menu>
+                <SegmentedControl
+                  value={previewMode}
+                  onValueChange={(value) => setPreviewMode(value as PreviewMode)}
+                >
+                  <SegmentedControlItem value="chart">
+                    {t("imageImport.previewChart")}
+                  </SegmentedControlItem>
+                  <SegmentedControlItem value="original">
+                    {t("imageImport.previewOriginal")}
+                  </SegmentedControlItem>
+                  <SegmentedControlItem value="split">
+                    {t("imageImport.previewSplit")}
+                  </SegmentedControlItem>
+                </SegmentedControl>
+              </div>
             ) : null}
           </div>
 
           <div
             className={cn(
-              "flex min-h-60 flex-1 flex-col items-center justify-center overflow-hidden rounded-[13px] border bg-surface p-6 transition-colors",
+              "relative flex min-h-60 flex-1 overflow-auto rounded-[13px] border bg-surface p-6 transition-colors",
               isDragging ? "border-primary bg-primary-soft" : "border-border"
             )}
+            data-testid="photo-preview-stage"
+            ref={stageRef}
             onDragLeave={() => setIsDragging(false)}
             onDragOver={(event) => {
               event.preventDefault();
               setIsDragging(true);
             }}
             onDrop={handleDrop}
+            onWheel={handleStageWheel}
           >
-            {projection !== null ? (
+            {projection !== null && scaledFrameSize !== null ? (
               previewMode === "original" && sourcePreviewUrl !== null ? (
                 <img
                   alt={titleDraft}
-                  className="max-h-full max-w-full rounded object-contain shadow-canvas"
+                  className="m-auto block shrink-0 rounded-lg object-fill shadow-canvas select-none"
+                  draggable={false}
                   src={sourcePreviewUrl}
+                  style={{ width: scaledFrameSize.width, height: scaledFrameSize.height }}
                 />
               ) : previewMode === "split" && sourcePreviewUrl !== null ? (
                 <SplitComparePreview
                   alt={titleDraft}
+                  frameSize={scaledFrameSize}
                   paletteByCode={paletteByCode}
                   pattern={projection.pattern}
                   sliderAriaLabel={t("imageImport.splitSliderAria")}
                   sourcePreviewUrl={sourcePreviewUrl}
                 />
               ) : (
-                <PatternPreviewCanvas paletteByCode={paletteByCode} pattern={projection.pattern} />
+                <PatternPreviewCanvas
+                  frameSize={scaledFrameSize}
+                  paletteByCode={paletteByCode}
+                  pattern={projection.pattern}
+                />
               )
             ) : (
-              <div className="flex flex-col items-center gap-2.5 text-center">
+              <div className="m-auto flex flex-col items-center gap-2.5 text-center">
                 <ImagePlusIcon className="size-7 text-muted-foreground" />
                 <p className="text-xs text-muted-foreground">{t("imageImport.dropPrompt")}</p>
                 <Button size="md" variant="primary" onClick={() => fileInputRef.current?.click()}>

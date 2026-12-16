@@ -93,6 +93,14 @@ describe("PhotoImportView", () => {
     expect(compareSlider).toHaveAttribute("aria-valuenow", "50");
     fireEvent.keyDown(compareSlider, { key: "ArrowRight" });
     expect(compareSlider).toHaveAttribute("aria-valuenow", "55");
+
+    const stage = screen.getByTestId("photo-preview-stage");
+    fireEvent.wheel(stage, { deltaY: -120 });
+    expect(screen.getByRole("button", { name: /chart zoom/i })).toHaveTextContent("112%");
+
+    fireEvent.keyDown(window, { key: "0" });
+    expect(screen.getByRole("button", { name: /chart zoom/i })).toHaveTextContent(/^fit$/i);
+
     await user.click(screen.getByRole("tab", { name: /^chart$/i }));
 
     await user.click(screen.getByRole("tab", { name: "32" }));
