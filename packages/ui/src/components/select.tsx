@@ -1,7 +1,7 @@
 "use client";
 
 import { Select as SelectPrimitive } from "@base-ui/react/select";
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
 import type * as React from "react";
 import { cn } from "../utils";
 
@@ -16,7 +16,7 @@ export function SelectTrigger({
   return (
     <SelectPrimitive.Trigger
       className={cn(
-        "inline-flex h-8 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-md border border-transparent bg-muted px-2.5 text-left text-xs text-foreground outline-none transition-colors select-none hover:bg-fill focus-visible:border-primary focus-visible:bg-surface focus-visible:ring-1 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50",
+        "inline-flex h-8 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-surface px-2.5 text-left text-xs text-foreground shadow-xs/5 outline-none ring-ring/24 transition-shadow select-none hover:bg-accent/50 focus-visible:border-ring focus-visible:shadow-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50",
         className
       )}
       data-slot="select-trigger"
@@ -24,7 +24,7 @@ export function SelectTrigger({
     >
       <span className="truncate">{children}</span>
       <SelectPrimitive.Icon className="shrink-0 text-muted-foreground">
-        <ChevronDownIcon className="size-3.5" />
+        <ChevronsUpDownIcon className="size-3.5" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );
@@ -73,13 +73,13 @@ export function SelectItem({
   return (
     <SelectPrimitive.Item
       className={cn(
-        "grid h-7 cursor-pointer grid-cols-[14px_1fr] items-center gap-2 rounded-md px-2 text-xs text-foreground outline-none select-none data-highlighted:bg-muted",
+        "grid h-7 cursor-pointer grid-cols-[14px_1fr] items-center gap-2 rounded-md px-2 text-xs text-foreground outline-none select-none data-highlighted:bg-accent",
         className
       )}
       data-slot="select-item"
       {...props}
     >
-      <SelectPrimitive.ItemIndicator className="col-start-1 text-primary">
+      <SelectPrimitive.ItemIndicator className="col-start-1 text-foreground">
         <CheckIcon className="size-3.5" />
       </SelectPrimitive.ItemIndicator>
       <SelectPrimitive.ItemText className="col-start-2 truncate">

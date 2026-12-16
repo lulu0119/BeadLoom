@@ -30,7 +30,7 @@ export function SegmentedControlItem({
   return (
     <TabsPrimitive.Tab
       className={cn(
-        "inline-flex h-6 flex-1 cursor-pointer items-center justify-center rounded-[4px] px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40 data-active:text-foreground",
+        "inline-flex h-6 flex-1 cursor-pointer items-center justify-center rounded-[4px] px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-active:text-foreground",
         className
       )}
       data-slot="segmented-control-item"

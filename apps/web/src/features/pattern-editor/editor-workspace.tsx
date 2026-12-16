@@ -829,7 +829,7 @@ export function EditorWorkspace({
               <input
                 aria-label={t("workspace.renameChart")}
                 autoFocus
-                className="h-6 min-w-0 flex-1 rounded bg-muted px-1.5 text-[13px] font-semibold text-foreground outline-none ring-1 ring-primary"
+                className="h-6 min-w-0 flex-1 rounded-md border border-ring bg-surface px-1.5 text-[13px] font-semibold text-foreground outline-none ring-[3px] ring-ring/24"
                 value={titleDraft}
                 onBlur={commitTitle}
                 onChange={(event) =>
@@ -1069,7 +1069,7 @@ export function EditorWorkspace({
                 aria-label={t("workspace.currentColorAria", { code: activeColor })}
                 className={cn(
                   "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-1.5 transition-colors hover:bg-muted",
-                  quickPaletteOpen && "bg-muted ring-1 ring-primary"
+                  quickPaletteOpen && "bg-muted ring-1 ring-border-strong"
                 )}
               >
                 <BeadSwatch hex={activeColorHex} size="md" />

@@ -82,7 +82,7 @@ export function PalettePanelContent({
                   <div
                     className={cn(
                       "group grid h-7 grid-cols-[18px_1fr_auto_24px] items-center gap-2 rounded-md px-1.5 transition-colors",
-                      isActive ? "bg-primary-soft" : "hover:bg-muted"
+                      isActive ? "bg-muted font-medium" : "hover:bg-accent"
                     )}
                     key={item.code}
                   >
@@ -179,8 +179,8 @@ export function PalettePanelContent({
                         aria-label={t("defaultPalette.selectColor", { code: color.code })}
                         aria-pressed={isActive}
                         className={cn(
-                          "aspect-square cursor-pointer rounded ring-1 ring-inset ring-black/12 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                          isActive && "z-10 ring-2 ring-primary ring-offset-1 ring-offset-surface"
+                          "aspect-square cursor-pointer rounded ring-1 ring-inset ring-black/12 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          isActive && "z-10 ring-2 ring-foreground ring-offset-1 ring-offset-surface"
                         )}
                         key={color.code}
                         style={{ backgroundColor: color.hex }}
@@ -208,8 +208,8 @@ export function PalettePanelContent({
                             aria-label={t("defaultPalette.selectColor", { code: color.code })}
                             aria-pressed={isActive}
                             className={cn(
-                              "aspect-square cursor-pointer rounded ring-1 ring-inset ring-black/12 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                              isActive && "z-10 ring-2 ring-primary ring-offset-1 ring-offset-surface"
+                              "aspect-square cursor-pointer rounded ring-1 ring-inset ring-black/12 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              isActive && "z-10 ring-2 ring-foreground ring-offset-1 ring-offset-surface"
                             )}
                             key={color.code}
                             style={{ backgroundColor: color.hex }}
@@ -272,8 +272,8 @@ export function QuickPaletteContent({
                   className={cn(
                     "flex w-10 cursor-pointer flex-col items-center gap-0.5 rounded-md py-1 font-mono text-[11px] transition-colors",
                     isActive
-                      ? "bg-primary-soft text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      ? "bg-muted font-medium text-foreground"
+                      : "text-muted-foreground hover:bg-accent hover:text-foreground"
                   )}
                   key={item.code}
                   type="button"
@@ -307,8 +307,8 @@ export function QuickPaletteContent({
                   className={cn(
                     "flex w-10 cursor-pointer flex-col items-center gap-0.5 rounded-md py-1 font-mono text-[11px] transition-colors",
                     isActive
-                      ? "bg-primary-soft text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      ? "bg-muted font-medium text-foreground"
+                      : "text-muted-foreground hover:bg-accent hover:text-foreground"
                   )}
                   key={code}
                   type="button"

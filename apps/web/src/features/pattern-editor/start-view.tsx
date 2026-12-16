@@ -457,7 +457,7 @@ export function StartView({
               className={cn(
                 "flex h-[196px] flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-5 text-center transition-colors",
                 isDragging
-                  ? "border-primary bg-primary-soft"
+                  ? "border-ring bg-muted"
                   : "border-border-strong bg-background"
               )}
             >
@@ -522,7 +522,7 @@ export function StartView({
               >
                 {BLANK_PRESETS.map((preset) => (
                   <button
-                    className="flex h-11 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface font-mono text-xs font-medium text-foreground tabular-nums transition-colors hover:border-primary hover:bg-primary-soft hover:text-primary"
+                    className="flex h-11 cursor-pointer items-center justify-center rounded-lg border border-input bg-surface font-mono text-xs font-medium text-foreground shadow-xs/5 tabular-nums transition-colors hover:border-border-strong hover:bg-accent"
                     key={preset}
                     type="button"
                     onClick={() => onStartBlank(preset, preset)}
@@ -531,7 +531,7 @@ export function StartView({
                   </button>
                 ))}
                 <button
-                  className="flex h-11 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-xs font-medium text-foreground transition-colors hover:border-primary hover:bg-primary-soft hover:text-primary"
+                  className="flex h-11 cursor-pointer items-center justify-center rounded-lg border border-input bg-surface text-xs font-medium text-foreground shadow-xs/5 transition-colors hover:border-border-strong hover:bg-accent"
                   type="button"
                   onClick={() => setCustomOpen(true)}
                 >

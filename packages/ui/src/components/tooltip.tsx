@@ -25,7 +25,7 @@ export function TooltipPopup({
       <TooltipPrimitive.Positioner align={align} className="z-50" side={side} sideOffset={sideOffset}>
         <TooltipPrimitive.Popup
           className={cn(
-            "rounded-md bg-neutral-900 px-2 py-1 text-[11px] font-medium leading-4 text-white shadow-popover outline-none transition-[opacity,transform] duration-120 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
+            "rounded-md border border-border bg-popover px-2 py-1 text-[11px] font-medium leading-4 text-popover-foreground shadow-md/5 outline-none transition-[opacity,transform] duration-120 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
             className
           )}
           data-slot="tooltip-popup"

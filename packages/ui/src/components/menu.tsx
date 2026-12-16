@@ -48,7 +48,7 @@ export function MenuItem({
   return (
     <MenuPrimitive.Item
       className={cn(
-        "flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-xs leading-4 outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-muted [&_svg]:size-3.5 [&_svg]:shrink-0",
+        "flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-xs leading-4 outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-accent [&_svg]:size-3.5 [&_svg]:shrink-0",
         variant === "destructive"
           ? "text-destructive data-highlighted:bg-destructive-soft"
           : "text-foreground",

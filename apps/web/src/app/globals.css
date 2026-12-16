@@ -20,11 +20,12 @@
   --color-fill-strong: var(--fill-strong);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
-  --color-ring: var(--primary);
+  --color-input: var(--input);
+  --color-accent: var(--accent);
+  --color-ring: var(--ring);
 
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
-  --color-primary-soft: var(--primary-soft);
   --color-primary-foreground: var(--primary-foreground);
 
   --color-destructive: var(--destructive);
@@ -45,8 +46,11 @@
   --muted: var(--color-neutral-100);
   --fill: var(--color-neutral-200);
   --fill-strong: var(--color-neutral-300);
-  --border: --alpha(var(--color-black) / 9%);
+  --border: --alpha(var(--color-black) / 8%);
   --border-strong: --alpha(var(--color-black) / 16%);
+  --input: --alpha(var(--color-black) / 10%);
+  --accent: --alpha(var(--color-black) / 4%);
+  --ring: var(--color-neutral-400);
 
   --foreground: var(--color-neutral-900);
   --muted-foreground: var(--color-neutral-500);
@@ -54,7 +58,6 @@
 
   --primary: var(--color-pink-600);
   --primary-hover: var(--color-pink-700);
-  --primary-soft: var(--color-pink-50);
   --primary-foreground: var(--color-white);
 
   --destructive: var(--color-red-600);
@@ -70,7 +73,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-primary/40;
+    @apply border-border outline-ring/50;
   }
   html {
     @apply font-sans;

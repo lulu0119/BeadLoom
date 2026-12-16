@@ -90,7 +90,7 @@ export function DockToolButton({
         aria-label={label}
         aria-pressed={active}
         className={cn(
-          "inline-flex size-8 cursor-pointer items-center justify-center rounded-lg outline-none transition-colors select-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4",
+          "inline-flex size-8 cursor-pointer items-center justify-center rounded-lg outline-none transition-colors select-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4",
           active
             ? "bg-primary text-primary-foreground"
             : "text-foreground hover:bg-muted active:bg-fill",
@@ -106,7 +106,7 @@ export function DockToolButton({
         <span className="inline-flex items-center gap-1.5">
           <span>{label}</span>
           {shortcut !== undefined ? (
-            <kbd className="rounded bg-white/15 px-1 font-mono text-[10px] text-neutral-200">
+            <kbd className="rounded border border-border bg-muted px-1 font-mono text-[10px] text-muted-foreground">
               {shortcut}
             </kbd>
           ) : null}
@@ -264,7 +264,7 @@ export function SearchInput({
   return (
     <label
       className={cn(
-        "flex h-7 items-center gap-1.5 rounded-md border border-transparent bg-muted px-2 text-muted-foreground transition-colors hover:bg-fill focus-within:border-primary focus-within:bg-surface focus-within:ring-1 focus-within:ring-primary",
+        "flex h-7 items-center gap-1.5 rounded-lg border border-input bg-surface px-2 text-muted-foreground shadow-xs/5 ring-ring/24 transition-shadow focus-within:border-ring focus-within:shadow-none focus-within:ring-[3px]",
         className
       )}
       data-slot="search-input"

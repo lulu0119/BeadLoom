@@ -8,16 +8,16 @@ import { cn } from "../utils";
 import { Spinner } from "./spinner";
 
 export const buttonVariants = cva(
-  "relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md border font-medium text-xs leading-4 outline-none transition-colors select-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-50 data-loading:select-none data-loading:text-transparent [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+  "relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border font-medium text-xs leading-4 outline-none transition-[color,background-color,box-shadow] select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-50 data-loading:select-none data-loading:text-transparent [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
   {
     variants: {
       variant: {
         primary:
           "border-transparent bg-primary text-primary-foreground shadow-xs hover:bg-primary-hover active:bg-primary-hover",
         secondary:
-          "border-border bg-surface text-foreground shadow-2xs hover:bg-muted active:bg-fill",
+          "border-input bg-surface text-foreground shadow-xs/5 hover:bg-accent/50 active:bg-accent",
         ghost:
-          "border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground active:bg-fill",
+          "border-transparent bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground active:bg-fill",
         destructive:
           "border-transparent bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/90"
       },

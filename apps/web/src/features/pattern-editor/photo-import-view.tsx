@@ -239,7 +239,7 @@ function SplitComparePreview({
       aria-valuemax={100}
       aria-valuemin={0}
       aria-valuenow={Math.round(splitPercent)}
-      className="relative m-auto shrink-0 cursor-ew-resize overflow-hidden rounded-lg bg-surface shadow-canvas outline-none select-none touch-none focus-visible:ring-2 focus-visible:ring-primary/50"
+      className="relative m-auto shrink-0 cursor-ew-resize overflow-hidden rounded-lg bg-surface shadow-canvas outline-none select-none touch-none focus-visible:ring-2 focus-visible:ring-ring"
       ref={frameRef}
       role="slider"
       style={{ width: frameSize.width, height: frameSize.height }}
@@ -636,7 +636,7 @@ export function PhotoImportView({
           <div
             className={cn(
               "relative flex min-h-60 flex-1 overflow-auto rounded-[13px] border bg-surface p-6 transition-colors",
-              isDragging ? "border-primary bg-primary-soft" : "border-border"
+              isDragging ? "border-ring bg-muted" : "border-border"
             )}
             data-testid="photo-preview-stage"
             ref={stageRef}
@@ -742,7 +742,7 @@ export function PhotoImportView({
                 <Button
                   aria-label={t("imageImport.lockAspect")}
                   aria-pressed={lockAspectRatio}
-                  className={cn(lockAspectRatio && "bg-primary-soft text-primary")}
+                  className={cn(lockAspectRatio && "bg-muted text-foreground")}
                   size="icon"
                   variant="ghost"
                   onClick={() => setLockAspectRatio((previous) => !previous)}

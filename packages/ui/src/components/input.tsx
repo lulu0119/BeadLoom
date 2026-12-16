@@ -14,7 +14,7 @@ export function Input({
   return (
     <InputPrimitive
       className={cn(
-        "h-8 w-full min-w-0 rounded-md border border-transparent bg-muted px-2.5 text-xs text-foreground outline-none transition-colors placeholder:text-subtle-foreground hover:bg-fill focus-visible:border-primary focus-visible:bg-surface focus-visible:ring-1 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive",
+        "h-8 w-full min-w-0 rounded-lg border border-input bg-surface px-2.5 text-xs text-foreground shadow-xs/5 outline-none ring-ring/24 transition-shadow placeholder:text-subtle-foreground focus-visible:border-ring focus-visible:shadow-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive/48 focus-visible:aria-invalid:border-destructive/64 focus-visible:aria-invalid:ring-destructive/16",
         className
       )}
       data-slot="input"
