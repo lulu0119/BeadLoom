@@ -85,25 +85,24 @@ export function ChartChatPanel(): ReactElement {
     }
   }
 
-  async function submitText(text: string): Promise<void> {
-    if (text.trim() === "" && attachedName === null) {
+  function submitText(text: string): void {
+    if (busy || (text.trim() === "" && attachedName === null)) {
       return;
     }
-    const sent = await sendChatMessage(text);
-    if (sent) {
-      setDraft("");
-    }
+    void sendChatMessage(text, {
+      onAccepted: () => setDraft("")
+    });
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    void submitText(draft);
+    submitText(draft);
   }
 
   function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      void submitText(draft);
+      submitText(draft);
     }
   }
 
@@ -288,7 +287,7 @@ export function ChartChatPanel(): ReactElement {
       ) : null}
 
       <form
-        className="mx-2.5 mb-2.5 flex flex-col gap-1 rounded-lg border border-border bg-muted p-1.5 focus-within:border-primary focus-within:bg-surface focus-within:ring-1 focus-within:ring-primary"
+        className="mx-2.5 mb-2.5 flex flex-col gap-1 rounded-lg border border-input bg-surface p-1.5 shadow-xs/5 ring-ring/24 transition-shadow focus-within:border-ring focus-within:shadow-none focus-within:ring-[3px]"
         onSubmit={handleSubmit}
       >
         <input
@@ -305,10 +304,11 @@ export function ChartChatPanel(): ReactElement {
           }}
         />
         <Textarea
-          className="min-h-10 border-0 bg-transparent px-1.5 py-1 hover:bg-transparent focus-visible:border-transparent focus-visible:ring-0"
+          className="min-h-10 bg-transparent px-1.5 py-1"
           placeholder={t("chat.placeholder")}
           ref={textareaRef}
           rows={2}
+          unstyled
           value={draft}
           onChange={(event) => setDraft(event.currentTarget.value)}
           onKeyDown={handleComposerKeyDown}
@@ -325,6 +325,7 @@ export function ChartChatPanel(): ReactElement {
           {busy ? (
             <Button
               aria-label={t("chat.stop")}
+              key="stop"
               size="icon"
               variant="secondary"
               onClick={interruptChat}
@@ -332,7 +333,14 @@ export function ChartChatPanel(): ReactElement {
               <SquareIcon />
             </Button>
           ) : (
-            <Button aria-label={t("chat.send")} size="icon" type="submit" variant="primary">
+            <Button
+              aria-label={t("chat.send")}
+              disabled={draft.trim() === "" && attachedName === null}
+              key="send"
+              size="icon"
+              type="submit"
+              variant="primary"
+            >
               <ArrowUpIcon />
             </Button>
           )}

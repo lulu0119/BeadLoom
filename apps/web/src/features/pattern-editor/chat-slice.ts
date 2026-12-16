@@ -30,7 +30,7 @@ export type ChatSlice = {
   resetChat: () => void;
   disposeAgent: () => void;
   ensureAgent: () => Promise<Agent>;
-  sendChatMessage: (text: string) => Promise<boolean>;
+  sendChatMessage: (text: string, options?: { onAccepted?: () => void }) => Promise<boolean>;
   interruptChat: () => void;
 };
 
@@ -138,8 +138,11 @@ export const createChatSlice: StateCreator<
       set({ agent: created });
       return created;
     },
-    sendChatMessage: async (text) => {
-      const { llm, attachedFile } = get();
+    sendChatMessage: async (text, options) => {
+      const { llm, attachedFile, chatBusy } = get();
+      if (chatBusy) {
+        return false;
+      }
       if (llm.apiKey.trim() === "") {
         set({ settingsOpen: true });
         return false;
@@ -153,6 +156,7 @@ export const createChatSlice: StateCreator<
         chatLines: [...state.chatLines, { kind: "user", id: createPatternRecordId(), text: prompt }]
       }));
       set({ chatBusy: true });
+      options?.onAccepted?.();
       try {
         const agent = await get().ensureAgent();
         const imageUrl = attachedFile === null ? null : await fileToDataUrl(attachedFile);

@@ -240,13 +240,38 @@ describe("chat actions", () => {
 
   it("opens settings and returns false without an api key", async () => {
     useAppStore.getState().updateLlmField({ apiKey: "  " });
+    const onAccepted = vi.fn();
 
-    const sent = await useAppStore.getState().sendChatMessage("draw");
+    const sent = await useAppStore.getState().sendChatMessage("draw", { onAccepted });
 
     expect(sent).toBe(false);
+    expect(onAccepted).not.toHaveBeenCalled();
     expect(useAppStore.getState().settingsOpen).toBe(true);
     expect(mockedCreateChartAgent).not.toHaveBeenCalled();
     expect(useAppStore.getState().chatLines).toHaveLength(0);
+  });
+
+  it("ignores concurrent sends while chatBusy is true and notifies onAccepted synchronously when accepted", async () => {
+    scriptedEvents = [{ type: "turn.done", turnId: "t" }];
+    useAppStore.setState({ chatBusy: true });
+    const blockedAccepted = vi.fn();
+
+    expect(await useAppStore.getState().sendChatMessage("duplicate", { onAccepted: blockedAccepted })).toBe(
+      false
+    );
+    expect(blockedAccepted).not.toHaveBeenCalled();
+    expect(useAppStore.getState().chatLines).toHaveLength(0);
+
+    useAppStore.setState({ chatBusy: false });
+    let acceptedSynchronously = false;
+    const turnPromise = useAppStore.getState().sendChatMessage("first", {
+      onAccepted: () => {
+        acceptedSynchronously = true;
+      }
+    });
+    expect(acceptedSynchronously).toBe(true);
+    expect(useAppStore.getState().chatBusy).toBe(true);
+    expect(await turnPromise).toBe(true);
   });
 
   it("sends text and applies streamed events", async () => {
