@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent, type ReactElement } from "react";
 import {
+  ArrowRightIcon,
   ArrowUpIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -42,7 +43,13 @@ export function ChartChatPanel(): ReactElement {
 
   const [draft, setDraft] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const bottomAnchorRef = useRef<HTMLDivElement>(null);
+  const promptExamples = [
+    t("chat.promptExample1"),
+    t("chat.promptExample2"),
+    t("chat.promptExample3")
+  ];
 
   const visibleLines = lines.filter((line) => line.kind !== "assistantText" || line.text !== "");
   const lastLine = visibleLines.at(-1);
@@ -231,8 +238,27 @@ export function ChartChatPanel(): ReactElement {
               ) : null}
             </>
           ) : (
-            <div className="py-2 text-[11px] text-subtle-foreground">
-              {t("chat.emptyHint")}
+            <div className="flex flex-col gap-2 py-1">
+              <p className="text-[11px] text-subtle-foreground">{t("chat.emptyHint")}</p>
+              <div className="flex flex-col gap-1.5">
+                {promptExamples.map((example) => (
+                  <button
+                    className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-surface px-2.5 py-2 text-left text-xs text-foreground transition-colors hover:bg-muted"
+                    key={example}
+                    type="button"
+                    onClick={() => {
+                      setDraft(example);
+                      textareaRef.current?.focus();
+                    }}
+                  >
+                    <span className="min-w-0 flex-1">{example}</span>
+                    <ArrowRightIcon
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0 text-subtle-foreground"
+                    />
+                  </button>
+                ))}
+              </div>
             </div>
           )}
           <div ref={bottomAnchorRef} />
@@ -284,6 +310,7 @@ export function ChartChatPanel(): ReactElement {
         <Textarea
           className="min-h-10 border-0 bg-transparent px-1.5 py-1 hover:bg-transparent focus-visible:border-transparent focus-visible:ring-0"
           placeholder={t("chat.placeholder")}
+          ref={textareaRef}
           rows={2}
           value={draft}
           onChange={(event) => setDraft(event.currentTarget.value)}

@@ -1,11 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactElement
+} from "react";
 import {
   ArrowLeftIcon,
   ImagePlusIcon,
   LockIcon,
   LockOpenIcon,
+  MoveHorizontalIcon,
   SettingsIcon
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -54,12 +65,26 @@ function clampPatternDimension(value: number): number {
   return Math.max(1, Math.min(MAX_PATTERN_SIZE, Math.round(value)));
 }
 
+function previewFrameStyle(pattern: PatternDocument): {
+  aspectRatio: string;
+  width: string;
+  height: string;
+} {
+  return {
+    aspectRatio: `${pattern.width} / ${pattern.height}`,
+    width: pattern.width >= pattern.height ? "min(100%, 480px)" : "auto",
+    height: pattern.height > pattern.width ? "min(100%, 480px)" : "auto"
+  };
+}
+
 function PatternPreviewCanvas({
   pattern,
-  paletteByCode
+  paletteByCode,
+  fillContainer = false
 }: {
   pattern: PatternDocument;
   paletteByCode: Map<string, BeadColor>;
+  fillContainer?: boolean;
 }): ReactElement {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -91,18 +116,134 @@ function PatternPreviewCanvas({
     }
   }, [paletteByCode, pattern]);
 
+  if (fillContainer) {
+    return (
+      <canvas
+        aria-label={`${pattern.width} × ${pattern.height}`}
+        className="block size-full bg-surface"
+        ref={canvasRef}
+        style={{ imageRendering: "pixelated" }}
+      />
+    );
+  }
+
   return (
     <canvas
       aria-label={`${pattern.width} × ${pattern.height}`}
-      className="max-h-full max-w-full bg-surface shadow-canvas"
+      className="max-h-full max-w-full rounded-lg bg-surface shadow-canvas"
       ref={canvasRef}
       style={{
         imageRendering: "pixelated",
-        aspectRatio: `${pattern.width} / ${pattern.height}`,
-        width: pattern.width >= pattern.height ? "min(100%, 480px)" : "auto",
-        height: pattern.height > pattern.width ? "min(100%, 480px)" : "auto"
+        ...previewFrameStyle(pattern)
       }}
     />
+  );
+}
+
+function SplitComparePreview({
+  pattern,
+  paletteByCode,
+  sourcePreviewUrl,
+  alt,
+  sliderAriaLabel
+}: {
+  pattern: PatternDocument;
+  paletteByCode: Map<string, BeadColor>;
+  sourcePreviewUrl: string;
+  alt: string;
+  sliderAriaLabel: string;
+}): ReactElement {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const draggingRef = useRef(false);
+  const [splitPercent, setSplitPercent] = useState(50);
+
+  function updateSplitFromClientX(clientX: number): void {
+    const frame = frameRef.current;
+    if (frame === null) {
+      return;
+    }
+    const rect = frame.getBoundingClientRect();
+    if (rect.width <= 0) {
+      return;
+    }
+    const ratio = ((clientX - rect.left) / rect.width) * 100;
+    setSplitPercent(Math.max(4, Math.min(96, ratio)));
+  }
+
+  function handlePointerDown(event: PointerEvent<HTMLDivElement>): void {
+    draggingRef.current = true;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    updateSplitFromClientX(event.clientX);
+  }
+
+  function handlePointerMove(event: PointerEvent<HTMLDivElement>): void {
+    if (!draggingRef.current) {
+      return;
+    }
+    updateSplitFromClientX(event.clientX);
+  }
+
+  function handlePointerUp(event: PointerEvent<HTMLDivElement>): void {
+    draggingRef.current = false;
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      setSplitPercent((previous) => Math.max(4, previous - 5));
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      setSplitPercent((previous) => Math.min(96, previous + 5));
+    }
+  }
+
+  return (
+    <div
+      aria-label={sliderAriaLabel}
+      aria-valuemax={100}
+      aria-valuemin={0}
+      aria-valuenow={Math.round(splitPercent)}
+      className="relative max-h-full max-w-full cursor-ew-resize overflow-hidden rounded-lg bg-surface shadow-canvas outline-none select-none touch-none focus-visible:ring-2 focus-visible:ring-primary/50"
+      ref={frameRef}
+      role="slider"
+      style={previewFrameStyle(pattern)}
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
+      onPointerCancel={handlePointerUp}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+    >
+      <PatternPreviewCanvas fillContainer paletteByCode={paletteByCode} pattern={pattern} />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, var(--canvas-grid-minor) 1px, transparent 1px), linear-gradient(to bottom, var(--canvas-grid-minor) 1px, transparent 1px)",
+          backgroundSize: `${100 / pattern.width}% ${100 / pattern.height}%`
+        }}
+      />
+      <img
+        alt={alt}
+        className="pointer-events-none absolute inset-0 size-full object-fill"
+        draggable={false}
+        src={sourcePreviewUrl}
+        style={{ clipPath: `inset(0 ${100 - splitPercent}% 0 0)` }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-surface shadow-xs"
+        style={{ left: `${splitPercent}%` }}
+      >
+        <span className="absolute top-1/2 left-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-foreground text-surface shadow-toolbar">
+          <MoveHorizontalIcon className="size-3.5" />
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -345,18 +486,16 @@ export function PhotoImportView({
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               {decoded !== null ? (
                 <>
-                  <span className="max-w-48 truncate font-medium text-foreground">
+                  <span className="max-w-56 truncate font-medium text-foreground">
                     {sourceFileName ?? decoded.title}
-                  </span>
-                  <span className="font-mono text-[11px] tabular-nums">
-                    {decoded.naturalWidth} × {decoded.naturalHeight}
                   </span>
                   <Button
                     size="sm"
-                    variant="ghost"
+                    variant="secondary"
                     onClick={() => fileInputRef.current?.click()}
                   >
-                    {t("imageImport.replaceFile")}
+                    <ImagePlusIcon />
+                    <span>{t("imageImport.replaceFile")}</span>
                   </Button>
                 </>
               ) : null}
@@ -399,21 +538,13 @@ export function PhotoImportView({
                   src={sourcePreviewUrl}
                 />
               ) : previewMode === "split" && sourcePreviewUrl !== null ? (
-                <div className="grid max-h-full w-full max-w-2xl grid-cols-2 items-center gap-4">
-                  <div className="flex items-center justify-center">
-                    <img
-                      alt={titleDraft}
-                      className="max-h-96 max-w-full rounded object-contain shadow-canvas"
-                      src={sourcePreviewUrl}
-                    />
-                  </div>
-                  <div className="flex items-center justify-center">
-                    <PatternPreviewCanvas
-                      paletteByCode={paletteByCode}
-                      pattern={projection.pattern}
-                    />
-                  </div>
-                </div>
+                <SplitComparePreview
+                  alt={titleDraft}
+                  paletteByCode={paletteByCode}
+                  pattern={projection.pattern}
+                  sliderAriaLabel={t("imageImport.splitSliderAria")}
+                  sourcePreviewUrl={sourcePreviewUrl}
+                />
               ) : (
                 <PatternPreviewCanvas paletteByCode={paletteByCode} pattern={projection.pattern} />
               )

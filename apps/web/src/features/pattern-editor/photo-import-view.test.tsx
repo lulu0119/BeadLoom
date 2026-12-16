@@ -85,6 +85,15 @@ describe("PhotoImportView", () => {
       expect(screen.getByLabelText(/48 × 24/i)).toBeInTheDocument();
     });
     expect(screen.getByLabelText(/chart title/i)).toHaveValue("star-portrait");
+    expect(screen.queryByText(/1600 × 800/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^replace$/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /^compare$/i }));
+    const compareSlider = await screen.findByRole("slider", { name: /compare original photo/i });
+    expect(compareSlider).toHaveAttribute("aria-valuenow", "50");
+    fireEvent.keyDown(compareSlider, { key: "ArrowRight" });
+    expect(compareSlider).toHaveAttribute("aria-valuenow", "55");
+    await user.click(screen.getByRole("tab", { name: /^chart$/i }));
 
     await user.click(screen.getByRole("tab", { name: "32" }));
     await waitFor(() => {

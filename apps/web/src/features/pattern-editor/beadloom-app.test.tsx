@@ -21,7 +21,8 @@ function renderApp(): ReturnType<typeof render> {
 
 async function enterBlankChart(): Promise<void> {
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: /create 32 × 32/i }));
+  await user.click(await screen.findByRole("tab", { name: /blank board/i }));
+  await user.click(await screen.findByRole("button", { name: /32 × 32/i }));
   expect(await screen.findByLabelText(/editable bead pattern/i)).toBeInTheDocument();
 }
 
@@ -65,15 +66,20 @@ describe("BeadLoom Figma UI3 shell", () => {
     vi.restoreAllMocks();
   });
 
-  it("opens on the two-card start view without an empty board or API key wall", async () => {
+  it("opens on the pegboard launch card without samples or an API key wall", async () => {
+    const user = userEvent.setup();
     renderApp();
 
     expect(await screen.findByRole("heading", { name: /^new chart$/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /choose photo/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /create 32 × 32/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /open sample/i })).toBeInTheDocument();
     expect(screen.queryByLabelText(/editable bead pattern/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/api key/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /blank board/i }));
+    expect(screen.getByRole("button", { name: /32 × 32/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /48 × 48/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /64 × 64/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /custom/i })).toBeInTheDocument();
   });
 
   it("creates a non-square chart via custom size", async () => {
@@ -81,14 +87,15 @@ describe("BeadLoom Figma UI3 shell", () => {
     renderApp();
     await screen.findByRole("heading", { name: /^new chart$/i });
 
-    await user.click(screen.getByRole("radio", { name: /custom/i }));
+    await user.click(screen.getByRole("tab", { name: /blank board/i }));
+    await user.click(screen.getByRole("button", { name: /custom/i }));
     const width = screen.getByLabelText(/^width$/i);
     const height = screen.getByLabelText(/^height$/i);
     await user.clear(width);
     await user.type(width, "48");
     await user.clear(height);
     await user.type(height, "16");
-    await user.click(screen.getByRole("button", { name: /create 48 × 16/i }));
+    await user.click(screen.getByRole("button", { name: /^create$/i }));
 
     expect(await screen.findByLabelText(/editable bead pattern/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /chart size/i })).toHaveTextContent("48 × 16");
@@ -117,7 +124,7 @@ describe("BeadLoom Figma UI3 shell", () => {
     expect(await screen.findByRole("button", { name: /select f4, 1024 beads/i })).toBeInTheDocument();
   });
 
-  it("collapses and expands left palette and right agent panels from their own headers", async () => {
+  it("collapses and expands left palette and right assistant panels from their own headers", async () => {
     const user = userEvent.setup();
     renderApp();
     await enterBlankChart();
@@ -129,10 +136,21 @@ describe("BeadLoom Figma UI3 shell", () => {
     expect(screen.getByRole("complementary", { name: /^palette$/i })).toBeInTheDocument();
 
     expect(screen.getByPlaceholderText(/describe an edit/i)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /hide chat/i }));
+    await user.click(screen.getByRole("button", { name: /hide assistant/i }));
     expect(screen.queryByPlaceholderText(/describe an edit/i)).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /show chat/i }));
+    await user.click(screen.getByRole("button", { name: /show assistant/i }));
     expect(screen.getByPlaceholderText(/describe an edit/i)).toBeInTheDocument();
+  });
+
+  it("populates the composer when clicking an empty-state prompt example", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await enterBlankChart();
+
+    await user.click(screen.getByRole("button", { name: /fill the background with soft pink e8/i }));
+    expect(screen.getByPlaceholderText(/describe an edit/i)).toHaveValue(
+      "Fill the background with soft pink E8"
+    );
   });
 
   it("preserves chat draft when submitting without an API key", async () => {
@@ -212,6 +230,8 @@ function getCanvasContext(contextId: string): CanvasRenderingContext2D | null {
     strokeRect: vi.fn(),
     fillText: vi.fn(),
     beginPath: vi.fn(),
+    arc: vi.fn(),
+    fill: vi.fn(),
     moveTo: vi.fn(),
     lineTo: vi.fn(),
     stroke: vi.fn(),

@@ -805,7 +805,7 @@ export function EditorWorkspace({
             </Button>
           </PanelHeader>
 
-          <div className="flex shrink-0 items-center gap-1.5 border-b border-border px-2.5 py-2">
+          <div className="flex h-10 shrink-0 items-center gap-1.5 border-b border-border px-2.5">
             {editingTitle ? (
               <input
                 aria-label={t("workspace.renameChart")}
@@ -894,7 +894,6 @@ export function EditorWorkspace({
             >
               <PanelRightCloseIcon />
             </Button>
-            <h2 className="text-[13px] font-semibold text-foreground">{t("chat.title")}</h2>
             <span className="flex-1" />
             {zoomMenu}
             {exportMenu}
@@ -907,6 +906,12 @@ export function EditorWorkspace({
               <SettingsIcon />
             </Button>
           </PanelHeader>
+
+          <div className="flex h-10 shrink-0 items-center border-b border-border px-3">
+            <h2 className="whitespace-nowrap text-[13px] font-semibold text-foreground">
+              {t("chat.title")}
+            </h2>
+          </div>
 
           <ChartChatPanel />
         </FloatingPanel>

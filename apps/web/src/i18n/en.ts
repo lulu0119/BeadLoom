@@ -2,7 +2,7 @@ export const en = {
   meta: {
     title: "BeadLoom",
     description:
-      "Talk to a drawing agent on a bead chart. Attach a reference photo in chat or type what to draw, then keep editing the grid by hand."
+      "Talk to an assistant on a bead chart. Attach a reference photo in chat or type what to draw, then keep editing the grid by hand."
   },
   languageSwitcher: {
     ariaLabel: "Language",
@@ -39,9 +39,12 @@ export const en = {
     undoAction: "Undo"
   },
   chat: {
-    title: "Drawing agent",
+    title: "Assistant",
     placeholder: "Describe an edit or drop a photo",
     emptyHint: "Describe an edit or drop a reference photo",
+    promptExample1: "Fill the background with soft pink E8",
+    promptExample2: "Add a 1-bead black outline (H7)",
+    promptExample3: "Simplify the pattern to 8 colors",
     messages: "Chat messages",
     needApiKey: "No API key configured",
     openSettings: "Settings",
@@ -51,9 +54,9 @@ export const en = {
     stop: "Stop",
     thinking: "Thinking",
     drawThis: "Draw this on the board.",
-    turnFailed: "The agent could not finish that turn.",
+    turnFailed: "The assistant could not finish that turn.",
     corsBlocked: "The browser blocked this request (CORS). This API does not allow calls from a web page.",
-    turnAborted: "The agent run was interrupted.",
+    turnAborted: "The assistant run was interrupted.",
     toolRunning: "Running",
     toolDone: "Done",
     toolError: "Error",
@@ -66,11 +69,11 @@ export const en = {
     toolArguments: "Arguments",
     toolResult: "Result",
     toolPreview: "Preview",
-    toolPreviewAlt: "Board preview seen by the agent",
+    toolPreviewAlt: "Board preview seen by the assistant",
     undoTurn: "Undo turn",
     editedCellsTag: "Edited · {{count}} cells",
-    hidePanel: "Hide chat",
-    showPanel: "Show chat",
+    hidePanel: "Hide assistant",
+    showPanel: "Show assistant",
     notConfigured: "Not set"
   },
   settings: {
@@ -78,7 +81,7 @@ export const en = {
     title: "Settings",
     general: "General",
     language: "Language",
-    agent: "Drawing agent",
+    agent: "Assistant",
     connected: "Connected",
     notConnected: "Not connected",
     provider: "Provider",
@@ -112,15 +115,12 @@ export const en = {
   },
   welcome: {
     title: "New chart",
-    photoTitle: "From a photo",
+    photoTab: "From photo",
+    blankTab: "Blank board",
     photoDrop: "Drop a photo here",
-    photoFormats: "PNG · JPG · WebP",
     fromImage: "Choose photo",
-    blankTitle: "Blank chart",
     customSize: "Custom",
-    createBlank: "Create {{width}} × {{height}}",
-    sampleTitle: "Strawberry Keychain",
-    openSample: "Open sample",
+    create: "Create",
     importFile: "Import file",
     backToChart: "Back to chart"
   },
@@ -133,6 +133,7 @@ export const en = {
     previewChart: "Chart",
     previewOriginal: "Original",
     previewSplit: "Compare",
+    splitSliderAria: "Drag to compare original photo and bead chart",
     chartTitle: "Chart title",
     gridSize: "Grid size",
     lockAspect: "Lock aspect",

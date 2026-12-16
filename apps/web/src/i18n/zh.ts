@@ -1,7 +1,7 @@
 export const zh = {
   meta: {
     title: "豆织工坊",
-    description: "对着拼豆图纸跟绘制代理说话。在对话里附上参考照片，或直接说想画什么，再用手工工具继续改网格。"
+    description: "对着拼豆图纸跟助手说话。在对话里附上参考照片，或直接说想画什么，再用手工工具继续改网格。"
   },
   languageSwitcher: {
     ariaLabel: "语言",
@@ -38,9 +38,12 @@ export const zh = {
     undoAction: "撤销"
   },
   chat: {
-    title: "绘制代理",
+    title: "助手",
     placeholder: "输入修改描述，或拖入参考图",
     emptyHint: "输入描述或拖入参考图",
+    promptExample1: "把背景改成浅粉 E8",
+    promptExample2: "给主体描一圈黑色外框 H7",
+    promptExample3: "把整张图合并到 8 种颜色以内",
     messages: "对话记录",
     needApiKey: "未配置 API 密钥",
     openSettings: "设置",
@@ -50,7 +53,7 @@ export const zh = {
     stop: "停止",
     thinking: "思考中",
     drawThis: "把这张图画到图纸上。",
-    turnFailed: "代理未能完成这一轮。",
+    turnFailed: "助手未能完成这一轮。",
     corsBlocked: "浏览器拦截了跨域请求（CORS），该接口不支持网页直接调用。",
     turnAborted: "已中断这一轮。",
     toolRunning: "运行中",
@@ -65,11 +68,11 @@ export const zh = {
     toolArguments: "参数",
     toolResult: "结果",
     toolPreview: "预览",
-    toolPreviewAlt: "代理看到的图纸预览",
+    toolPreviewAlt: "助手看到的图纸预览",
     undoTurn: "撤销这一轮",
     editedCellsTag: "本轮修改 · {{count}} 格",
-    hidePanel: "收起绘制代理",
-    showPanel: "展开绘制代理",
+    hidePanel: "收起助手",
+    showPanel: "展开助手",
     notConfigured: "未配置"
   },
   settings: {
@@ -77,7 +80,7 @@ export const zh = {
     title: "设置",
     general: "常规",
     language: "语言",
-    agent: "绘制代理",
+    agent: "助手",
     connected: "已连接",
     notConnected: "未连接",
     provider: "服务商",
@@ -111,15 +114,12 @@ export const zh = {
   },
   welcome: {
     title: "新建图纸",
-    photoTitle: "从照片生成",
+    photoTab: "照片转图",
+    blankTab: "空白钉板",
     photoDrop: "拖入照片到这里",
-    photoFormats: "PNG · JPG · WebP",
     fromImage: "选择照片",
-    blankTitle: "空白图纸",
     customSize: "自定义",
-    createBlank: "创建 {{width}} × {{height}}",
-    sampleTitle: "草莓钥匙扣",
-    openSample: "打开示例",
+    create: "创建",
     importFile: "导入文件",
     backToChart: "回到图纸"
   },
@@ -132,6 +132,7 @@ export const zh = {
     previewChart: "图纸",
     previewOriginal: "原图",
     previewSplit: "对比",
+    splitSliderAria: "拖动对比原图与图纸",
     chartTitle: "图纸名",
     gridSize: "网格尺寸",
     lockAspect: "锁定比例",

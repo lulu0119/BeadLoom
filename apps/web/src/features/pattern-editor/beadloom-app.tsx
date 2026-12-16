@@ -23,7 +23,6 @@ import { selectActivePattern, selectActiveRecord } from "./library-slice";
 import { LibraryView } from "./library-view";
 import { PhotoImportView } from "./photo-import-view";
 import { ResizeDialog } from "./resize-dialog";
-import { createSampleStrawberryPattern } from "./sample-pattern";
 import { SettingsSheet } from "./settings-sheet";
 import { StartView } from "./start-view";
 
@@ -70,10 +69,6 @@ export function BeadloomApp(): ReactElement {
 
   function handleStartBlank(width: number, height: number): void {
     addChart(createBlankPattern(width, height));
-  }
-
-  function handleOpenSample(): void {
-    addChart(createSampleStrawberryPattern(), t("welcome.sampleTitle"));
   }
 
   function handleCreateFromImage(nextPattern: PatternDocument, title: string): void {
@@ -177,7 +172,6 @@ export function BeadloomApp(): ReactElement {
           <StartView
             canReturnToEditor={activeRecord !== null}
             onImportJsonFile={(file) => void handleImportJsonFile(file)}
-            onOpenSample={handleOpenSample}
             onOpenSettings={() => setSettingsOpen(true)}
             onReturnToEditor={() => setActiveView("editor")}
             onStartBlank={handleStartBlank}
