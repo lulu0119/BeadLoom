@@ -73,69 +73,71 @@ export function PalettePanelContent({
             {t("sidePanels.usedEmpty")}
           </p>
         ) : (
-          <div className="flex max-h-48 flex-col overflow-y-auto px-1.5">
-            {sortedLegend.map((item) => {
-              const hex = paletteByCode.get(item.code)?.hex ?? "#ffffff";
-              const isActive = activeColor === item.code;
-              return (
-                <div
-                  className={cn(
-                    "group grid h-7 grid-cols-[18px_1fr_auto_24px] items-center gap-2 rounded-md px-1.5 transition-colors",
-                    isActive ? "bg-primary-soft" : "hover:bg-muted"
-                  )}
-                  key={item.code}
-                >
-                  <button
-                    aria-label={t("sidePanels.legendSelect", { code: item.code, count: item.count })}
-                    aria-pressed={isActive}
-                    className="col-span-3 flex min-w-0 cursor-pointer items-center gap-2 text-left outline-none"
-                    type="button"
-                    onClick={() => onSelectColor(item.code)}
+          <ScrollArea className="max-h-48 flex-none">
+            <div className="flex flex-col px-1.5">
+              {sortedLegend.map((item) => {
+                const hex = paletteByCode.get(item.code)?.hex ?? "#ffffff";
+                const isActive = activeColor === item.code;
+                return (
+                  <div
+                    className={cn(
+                      "group grid h-7 grid-cols-[18px_1fr_auto_24px] items-center gap-2 rounded-md px-1.5 transition-colors",
+                      isActive ? "bg-primary-soft" : "hover:bg-muted"
+                    )}
+                    key={item.code}
                   >
-                    <BeadSwatch hex={hex} size="sm" />
-                    <span className="truncate font-mono text-[11px] font-medium text-foreground">
-                      {item.code}
-                    </span>
-                    <span className="ml-auto font-mono text-[11px] text-muted-foreground tabular-nums">
-                      {t("sidePanels.beadCount", { count: item.count })}
-                    </span>
-                  </button>
-                  <Menu>
-                    <MenuTrigger
-                      aria-label={t("workspace.moreActions")}
-                      className={cn(
-                        "inline-flex size-5.5 cursor-pointer items-center justify-center rounded text-subtle-foreground transition-colors hover:bg-fill hover:text-foreground",
-                        isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                      )}
+                    <button
+                      aria-label={t("sidePanels.legendSelect", { code: item.code, count: item.count })}
+                      aria-pressed={isActive}
+                      className="col-span-3 flex min-w-0 cursor-pointer items-center gap-2 text-left outline-none"
+                      type="button"
+                      onClick={() => onSelectColor(item.code)}
                     >
-                      <EllipsisIcon className="size-3.5" />
-                    </MenuTrigger>
-                    <MenuPopup align="end" side="bottom">
-                      <MenuItem
-                        disabled={item.code === activeColor}
-                        onClick={() => onReplaceColor(item.code, item.count)}
+                      <BeadSwatch hex={hex} size="sm" />
+                      <span className="truncate font-mono text-[11px] font-medium text-foreground">
+                        {item.code}
+                      </span>
+                      <span className="ml-auto font-mono text-[11px] text-muted-foreground tabular-nums">
+                        {t("sidePanels.beadCount", { count: item.count })}
+                      </span>
+                    </button>
+                    <Menu>
+                      <MenuTrigger
+                        aria-label={t("workspace.moreActions")}
+                        className={cn(
+                          "inline-flex size-5.5 cursor-pointer items-center justify-center rounded text-subtle-foreground transition-colors hover:bg-fill hover:text-foreground",
+                          isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                        )}
                       >
-                        <ArrowLeftRightIcon />
-                        <span>
-                          {t("sidePanels.legendReplace", {
-                            fromCode: item.code,
-                            activeColor
-                          })}
-                        </span>
-                      </MenuItem>
-                      <MenuItem
-                        variant="destructive"
-                        onClick={() => onDeleteColor(item.code, item.count)}
-                      >
-                        <Trash2Icon />
-                        <span>{t("sidePanels.legendDelete", { fromCode: item.code })}</span>
-                      </MenuItem>
-                    </MenuPopup>
-                  </Menu>
-                </div>
-              );
-            })}
-          </div>
+                        <EllipsisIcon className="size-3.5" />
+                      </MenuTrigger>
+                      <MenuPopup align="end" side="bottom">
+                        <MenuItem
+                          disabled={item.code === activeColor}
+                          onClick={() => onReplaceColor(item.code, item.count)}
+                        >
+                          <ArrowLeftRightIcon />
+                          <span>
+                            {t("sidePanels.legendReplace", {
+                              fromCode: item.code,
+                              activeColor
+                            })}
+                          </span>
+                        </MenuItem>
+                        <MenuItem
+                          variant="destructive"
+                          onClick={() => onDeleteColor(item.code, item.count)}
+                        >
+                          <Trash2Icon />
+                          <span>{t("sidePanels.legendDelete", { fromCode: item.code })}</span>
+                        </MenuItem>
+                      </MenuPopup>
+                    </Menu>
+                  </div>
+                );
+              })}
+            </div>
+          </ScrollArea>
         )}
       </section>
 
@@ -235,7 +237,7 @@ type QuickPaletteContentProps = {
   recentColors: string[];
   paletteByCode: Map<string, { hex: string }>;
   onSelectColor: (code: string) => void;
-  onOpenFullPalette: () => void;
+  onOpenFullPalette?: () => void;
 };
 
 export function QuickPaletteContent({
@@ -256,14 +258,9 @@ export function QuickPaletteContent({
     <div className="flex w-60 flex-col gap-2.5">
       {topUsed.length > 0 ? (
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-foreground">
-              {t("sidePanels.usedInChart")}
-            </span>
-            <span className="text-[11px] text-subtle-foreground">
-              {t("workspace.quickPaletteHint")}
-            </span>
-          </div>
+          <span className="text-[11px] font-semibold text-foreground">
+            {t("sidePanels.usedInChart")}
+          </span>
           <div className="flex flex-wrap gap-1">
             {topUsed.map((item) => {
               const hex = paletteByCode.get(item.code)?.hex ?? "#ffffff";
@@ -326,10 +323,12 @@ export function QuickPaletteContent({
         </div>
       ) : null}
 
-      <Button className="w-full justify-between" size="sm" variant="secondary" onClick={onOpenFullPalette}>
-        <span>{t("workspace.openAllColors")}</span>
-        <kbd className="font-mono text-[10px] text-subtle-foreground">[</kbd>
-      </Button>
+      {onOpenFullPalette !== undefined ? (
+        <Button className="w-full justify-between" size="sm" variant="secondary" onClick={onOpenFullPalette}>
+          <span>{t("workspace.openAllColors")}</span>
+          <kbd className="font-mono text-[10px] text-subtle-foreground">[</kbd>
+        </Button>
+      ) : null}
     </div>
   );
 }

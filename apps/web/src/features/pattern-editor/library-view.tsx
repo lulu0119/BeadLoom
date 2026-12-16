@@ -213,7 +213,7 @@ export function LibraryView({
                 <Separator orientation="vertical" />
                 <Button size="sm" variant="ghost" onClick={onReturnToEditor}>
                   <ArrowLeftIcon />
-                  <span>{t("library.backToChart", { title: activeRecord.title })}</span>
+                  <span>{t("library.backToChart")}</span>
                 </Button>
               </>
             ) : null}

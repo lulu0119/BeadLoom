@@ -1084,12 +1084,14 @@ export function EditorWorkspace({
                   legend={legend}
                   paletteByCode={paletteByCode}
                   recentColors={recentColors}
-                  onOpenFullPalette={() => {
-                    setQuickPaletteOpen(false);
-                    if (!leftPanelOpen) {
-                      toggleLeftPanel();
-                    }
-                  }}
+                  onOpenFullPalette={
+                    leftPanelOpen
+                      ? undefined
+                      : () => {
+                          setQuickPaletteOpen(false);
+                          toggleLeftPanel();
+                        }
+                  }
                   onSelectColor={(code) => {
                     setActiveColor(code);
                     setQuickPaletteOpen(false);

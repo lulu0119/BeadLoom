@@ -238,27 +238,24 @@ export function ChartChatPanel(): ReactElement {
               ) : null}
             </>
           ) : (
-            <div className="flex flex-col gap-2 py-1">
-              <p className="text-[11px] text-subtle-foreground">{t("chat.emptyHint")}</p>
-              <div className="flex flex-col gap-1.5">
-                {promptExamples.map((example) => (
-                  <button
-                    className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-surface px-2.5 py-2 text-left text-xs text-foreground transition-colors hover:bg-muted"
-                    key={example}
-                    type="button"
-                    onClick={() => {
-                      setDraft(example);
-                      textareaRef.current?.focus();
-                    }}
-                  >
-                    <span className="min-w-0 flex-1">{example}</span>
-                    <ArrowRightIcon
-                      aria-hidden="true"
-                      className="size-3.5 shrink-0 text-subtle-foreground"
-                    />
-                  </button>
-                ))}
-              </div>
+            <div className="flex flex-col gap-1.5 py-0.5">
+              {promptExamples.map((example) => (
+                <button
+                  className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-surface px-2.5 py-2 text-left text-xs text-foreground transition-colors hover:bg-muted"
+                  key={example}
+                  type="button"
+                  onClick={() => {
+                    setDraft(example);
+                    textareaRef.current?.focus();
+                  }}
+                >
+                  <span className="min-w-0 flex-1">{example}</span>
+                  <ArrowRightIcon
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-subtle-foreground"
+                  />
+                </button>
+              ))}
             </div>
           )}
           <div ref={bottomAnchorRef} />

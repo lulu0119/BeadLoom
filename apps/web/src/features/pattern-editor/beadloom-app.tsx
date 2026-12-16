@@ -73,7 +73,6 @@ export function BeadloomApp(): ReactElement {
 
   function handleCreateFromImage(nextPattern: PatternDocument, title: string): void {
     addChart(nextPattern, title);
-    onAppStatus({ tone: "muted", key: "status.patternCreatedFromImage" });
   }
 
   function handleResize(width: number, height: number): void {

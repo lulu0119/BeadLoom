@@ -2,7 +2,7 @@
 
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 import { XIcon } from "lucide-react";
-import type * as React from "react";
+import { useRef, type ComponentProps, type ReactElement } from "react";
 import { cn } from "../utils";
 import { Button } from "./button";
 
@@ -18,12 +18,15 @@ export function SheetPopup({
   side = "right",
   showCloseButton = true,
   closeLabel = "Close",
+  initialFocus,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: SheetSide;
   showCloseButton?: boolean;
   closeLabel?: string;
-}): React.ReactElement {
+}): ReactElement {
+  const popupRef = useRef<HTMLDivElement>(null);
+
   return (
     <SheetPrimitive.Portal>
       <SheetPrimitive.Backdrop
@@ -46,6 +49,12 @@ export function SheetPopup({
             className
           )}
           data-slot="sheet-popup"
+          initialFocus={
+            initialFocus ??
+            ((interactionType) => (interactionType === "keyboard" ? true : popupRef.current))
+          }
+          ref={popupRef}
+          tabIndex={-1}
           {...props}
         >
           {side === "bottom" ? (
@@ -70,7 +79,7 @@ export function SheetPopup({
 export function SheetHeader({
   className,
   ...props
-}: React.ComponentProps<"div">): React.ReactElement {
+}: ComponentProps<"div">): ReactElement {
   return (
     <div
       className={cn("flex h-[46px] shrink-0 items-center border-b border-border px-4 pr-11", className)}
@@ -83,7 +92,7 @@ export function SheetHeader({
 export function SheetTitle({
   className,
   ...props
-}: SheetPrimitive.Title.Props): React.ReactElement {
+}: SheetPrimitive.Title.Props): ReactElement {
   return (
     <SheetPrimitive.Title
       className={cn("text-[13px] font-semibold leading-5 text-foreground", className)}
@@ -96,7 +105,7 @@ export function SheetTitle({
 export function SheetDescription({
   className,
   ...props
-}: SheetPrimitive.Description.Props): React.ReactElement {
+}: SheetPrimitive.Description.Props): ReactElement {
   return (
     <SheetPrimitive.Description
       className={cn("sr-only", className)}
@@ -109,7 +118,7 @@ export function SheetDescription({
 export function SheetPanel({
   className,
   ...props
-}: React.ComponentProps<"div">): React.ReactElement {
+}: ComponentProps<"div">): ReactElement {
   return (
     <div
       className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", className)}

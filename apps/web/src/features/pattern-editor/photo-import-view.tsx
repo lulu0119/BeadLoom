@@ -44,6 +44,7 @@ import {
   PageHeader,
   PageShell,
   PanelSection,
+  ScrollArea,
   SegmentedControl,
   SegmentedControlItem,
   Separator,
@@ -290,7 +291,6 @@ export function PhotoImportView({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [decoded, setDecoded] = useState<DecodedImageFile | null>(null);
-  const [sourceFileName, setSourceFileName] = useState<string | null>(null);
   const [sourcePreviewUrl, setSourcePreviewUrl] = useState<string | null>(null);
   const [previewMode, setPreviewMode] = useState<PreviewMode>("chart");
   const [stageSize, setStageSize] = useState({ width: 640, height: 480 });
@@ -317,7 +317,6 @@ export function PhotoImportView({
         const next = await decodeFile(file, t("library.defaultTitle"));
         const fitted = fitPatternDimensions(next.naturalWidth, next.naturalHeight, DEFAULT_MAX_SIDE);
         setDecoded(next);
-        setSourceFileName(file.name);
         setTitleDraft(next.title);
         setWidthDraft(String(fitted.width));
         setHeightDraft(String(fitted.height));
@@ -350,7 +349,6 @@ export function PhotoImportView({
         const fitted = fitPatternDimensions(next.naturalWidth, next.naturalHeight, DEFAULT_MAX_SIDE);
         setDecodeError(null);
         setDecoded(next);
-        setSourceFileName(initialFile.name);
         setTitleDraft(next.title);
         setWidthDraft(String(fitted.width));
         setHeightDraft(String(fitted.height));
@@ -581,19 +579,14 @@ export function PhotoImportView({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               {decoded !== null ? (
-                <>
-                  <span className="max-w-56 truncate font-medium text-foreground">
-                    {sourceFileName ?? decoded.title}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <ImagePlusIcon />
-                    <span>{t("imageImport.replaceFile")}</span>
-                  </Button>
-                </>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <ImagePlusIcon />
+                  <span>{t("imageImport.replaceFile")}</span>
+                </Button>
               ) : null}
             </div>
             {projection !== null ? (
@@ -699,7 +692,7 @@ export function PhotoImportView({
         </section>
 
         <aside className="flex min-h-0 flex-col border-t border-border bg-surface md:border-t-0 md:border-l">
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <ScrollArea>
             <PanelSection>
               <Field>
                 <FieldLabel htmlFor="photo-import-title">{t("imageImport.chartTitle")}</FieldLabel>
@@ -820,7 +813,7 @@ export function PhotoImportView({
                 })}
                 title={t("imageImport.actualColors")}
               >
-                <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
+                <div className="flex flex-wrap gap-1.5">
                   {sortedLegend.map((item) => {
                     const bead = paletteByCode.get(item.code);
                     if (bead === undefined) {
@@ -844,7 +837,7 @@ export function PhotoImportView({
                 </div>
               </PanelSection>
             ) : null}
-          </div>
+          </ScrollArea>
 
           <div className="shrink-0 border-t border-border p-3">
             <Button

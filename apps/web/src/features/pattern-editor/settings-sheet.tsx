@@ -194,7 +194,6 @@ export function SettingsSheet({
                 <Input
                   className="pr-12"
                   id="settings-llm-key"
-                  placeholder={t("settings.apiKeyPlaceholder")}
                   type={showKey ? "text" : "password"}
                   value={llm.apiKey}
                   onChange={(event) => {
