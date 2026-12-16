@@ -17,6 +17,7 @@
     "@beadloom/core": "workspace:*",
     "@beadloom/palettes": "workspace:*",
     "@beadloom/ui": "workspace:*",
+    "@xsai-ext/providers": "1.0.0-beta.14",
     "i18next": "^25.10.10",
     "lucide-react": "^1.89.0",
     "next": "16.5.1",

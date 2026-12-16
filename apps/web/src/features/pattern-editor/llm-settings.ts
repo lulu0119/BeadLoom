@@ -1,23 +1,21 @@
 export type LlmSettings = {
+  providerId?: string;
   apiKey: string;
   baseURL: string;
   model: string;
 };
 
-export type LlmProviderPreset = "bigmodel" | "custom";
-
 export const LLM_SETTINGS_STORAGE_KEY = "beadloom.llm";
 
 export const defaultLlmSettings: LlmSettings = {
+  providerId: "zhipuai",
   apiKey: "",
   baseURL: "https://open.bigmodel.cn/api/paas/v4/",
   model: "glm-5.3-flash"
 };
 
-export function detectLlmProviderPreset(baseURL: string): LlmProviderPreset {
-  return baseURL.trim().replace(/\/+$/u, "") === defaultLlmSettings.baseURL.replace(/\/+$/u, "")
-    ? "bigmodel"
-    : "custom";
+export function normalizeLlmBaseURL(baseURL: string): string {
+  return baseURL.trim().replace(/\/+$/u, "");
 }
 
 export function loadLlmSettings(): LlmSettings {
@@ -31,6 +29,9 @@ export function loadLlmSettings(): LlmSettings {
     }
     const parsed = JSON.parse(raw) as Partial<LlmSettings>;
     return {
+      ...(typeof parsed.providerId === "string" && parsed.providerId.length > 0
+        ? { providerId: parsed.providerId }
+        : {}),
       apiKey: typeof parsed.apiKey === "string" ? parsed.apiKey : "",
       baseURL:
         typeof parsed.baseURL === "string" && parsed.baseURL.length > 0
@@ -58,8 +59,7 @@ export type LlmConnectionTestResult =
   | { ok: false; reason: "missingKey" | "cors" | "http" | "network"; detail?: string };
 
 function normalizeModelsEndpoint(baseURL: string): string {
-  const trimmed = baseURL.trim().replace(/\/+$/u, "");
-  return `${trimmed}/models`;
+  return `${normalizeLlmBaseURL(baseURL)}/models`;
 }
 
 export async function testLlmConnection(settings: LlmSettings): Promise<LlmConnectionTestResult> {

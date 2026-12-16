@@ -1,6 +1,15 @@
 export { cn } from "./utils";
 export { Button, buttonVariants, type ButtonProps } from "./components/button";
 export {
+  Combobox,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxPopup,
+  ComboboxTrigger
+} from "./components/combobox";
+export {
   Dialog,
   DialogClose,
   DialogDescription,

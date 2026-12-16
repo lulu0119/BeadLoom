@@ -1,10 +1,17 @@
 "use client";
 
-import { useState, type ReactElement } from "react";
-import { ArchiveIcon, CheckIcon, PlugZapIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
+import { ArchiveIcon, CheckIcon, PlugZapIcon, SearchIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   Button,
+  Combobox,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxPopup,
+  ComboboxTrigger,
   Field,
   FieldDescription,
   FieldLabel,
@@ -12,63 +19,298 @@ import {
   PanelSection,
   SegmentedControl,
   SegmentedControlItem,
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
   Sheet,
   SheetDescription,
   SheetHeader,
   SheetPanel,
   SheetPopup,
-  SheetTitle
+  SheetTitle,
+  cn
 } from "@beadloom/ui";
 import { LANGUAGE_STORAGE_KEY } from "@/i18n/config";
 import { useAppStore } from "./app-store";
+import { testLlmConnection, type LlmConnectionTestResult } from "./llm-settings";
 import {
-  defaultLlmSettings,
-  detectLlmProviderPreset,
-  testLlmConnection,
-  type LlmConnectionTestResult,
-  type LlmProviderPreset
-} from "./llm-settings";
+  CUSTOM_PROVIDER_ID,
+  fallbackModelCatalog,
+  loadModelCatalog,
+  resolveCatalogProvider,
+  selectCatalogModel,
+  selectCatalogProvider,
+  updateCatalogBaseURL,
+  type ModelCatalog
+} from "./model-catalog";
 
 export type SettingsSheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onExportAllCharts: () => void;
+  loadCatalog?: () => Promise<ModelCatalog>;
 };
+
+type PickerOption = {
+  key: string;
+  value: string;
+  label: string;
+  detail?: string;
+  keywords?: readonly string[];
+};
+
+const PROVIDER_SEARCH_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  zhipuai: ["bigmodel", "智谱", "glm"],
+  "zhipuai-coding-plan": ["bigmodel", "智谱", "glm"],
+  deepseek: ["深度求索"],
+  alibaba: ["阿里", "通义", "千问", "qwen", "dashscope"],
+  moonshotai: ["月之暗面", "kimi"],
+  siliconflow: ["硅基流动"]
+};
+
+function matchOptionRank(option: PickerOption, normalizedQuery: string): number {
+  const candidates = [option.label, option.value, option.detail, ...(option.keywords ?? [])]
+    .filter((entry): entry is string => entry !== undefined && entry.length > 0)
+    .map((entry) => entry.toLowerCase());
+
+  let best = Number.POSITIVE_INFINITY;
+  for (const candidate of candidates) {
+    if (candidate === normalizedQuery) {
+      return 0;
+    }
+    if (candidate.startsWith(normalizedQuery)) {
+      best = Math.min(best, 1);
+    } else if (candidate.includes(normalizedQuery)) {
+      best = Math.min(best, 2);
+    }
+  }
+  return best;
+}
+
+function filterPickerOptions(
+  options: readonly PickerOption[],
+  rawQuery: string,
+  allowCustomValue: boolean,
+  formatCustomLabel?: (query: string) => string
+): PickerOption[] {
+  const trimmed = rawQuery.trim();
+  const normalized = trimmed.toLowerCase();
+
+  const matched =
+    normalized.length === 0
+      ? [...options]
+      : options
+          .map((option, index) => ({
+            option,
+            index,
+            rank: matchOptionRank(option, normalized)
+          }))
+          .filter((entry) => Number.isFinite(entry.rank))
+          .sort((left, right) => left.rank - right.rank || left.index - right.index)
+          .map((entry) => entry.option);
+
+  if (!allowCustomValue || trimmed.length === 0 || options.some((option) => option.value === trimmed)) {
+    return matched;
+  }
+
+  return [
+    ...matched,
+    {
+      key: `__custom__:${trimmed}`,
+      value: trimmed,
+      label: formatCustomLabel ? formatCustomLabel(trimmed) : trimmed
+    }
+  ];
+}
+
+function CatalogCombobox({
+  id,
+  ariaLabel,
+  options,
+  value,
+  displayValue,
+  valueClassName,
+  searchPlaceholder,
+  emptyText,
+  allowCustomValue = false,
+  formatCustomLabel,
+  onValueChange
+}: {
+  id: string;
+  ariaLabel: string;
+  options: readonly PickerOption[];
+  value: string;
+  displayValue?: string;
+  valueClassName?: string;
+  searchPlaceholder: string;
+  emptyText: string;
+  allowCustomValue?: boolean;
+  formatCustomLabel?: (query: string) => string;
+  onValueChange: (value: string) => void;
+}): ReactElement {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+
+  const selectedOption = useMemo<PickerOption | null>(() => {
+    const matched = options.find((option) => option.value === value);
+    if (matched !== undefined) {
+      return matched;
+    }
+    if (value.length > 0) {
+      return { key: value, value, label: displayValue ?? value };
+    }
+    return null;
+  }, [displayValue, options, value]);
+
+  const filteredItems = useMemo(
+    () => filterPickerOptions(options, query, allowCustomValue, formatCustomLabel),
+    [allowCustomValue, formatCustomLabel, options, query]
+  );
+
+  return (
+    <Combobox<PickerOption>
+      autoHighlight
+      filter={null}
+      inputValue={query}
+      isItemEqualToValue={(item, current) => item.value === current.value}
+      itemToStringLabel={(item) => item.label}
+      itemToStringValue={(item) => item.value}
+      items={filteredItems}
+      open={open}
+      value={selectedOption}
+      onInputValueChange={(nextValue, details) => {
+        if (
+          details.reason === "input-change" ||
+          details.reason === "input-clear" ||
+          details.reason === "clear-press"
+        ) {
+          setQuery(nextValue);
+        }
+      }}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen);
+        if (!nextOpen) {
+          setQuery("");
+        }
+      }}
+      onValueChange={(nextValue) => {
+        if (nextValue !== null) {
+          onValueChange(nextValue.value);
+        }
+      }}
+    >
+      <ComboboxTrigger aria-label={ariaLabel} id={id}>
+        <span className={cn("truncate", valueClassName)}>
+          {displayValue ?? selectedOption?.label ?? ""}
+        </span>
+      </ComboboxTrigger>
+
+      <ComboboxPopup>
+        <div className="shrink-0 border-b border-border p-1.5">
+          <ComboboxInput
+            aria-label={searchPlaceholder}
+            placeholder={searchPlaceholder}
+            startAddon={<SearchIcon />}
+          />
+        </div>
+        <ComboboxEmpty>{emptyText}</ComboboxEmpty>
+        <ComboboxList>
+          {(item: PickerOption) => (
+            <ComboboxItem key={item.key} value={item}>
+              <div className="flex min-w-0 flex-col">
+                <span className="truncate leading-4">{item.label}</span>
+                {item.detail !== undefined && item.detail !== item.label ? (
+                  <span className="truncate font-mono text-[10px] leading-3.5 text-muted-foreground">
+                    {item.detail}
+                  </span>
+                ) : null}
+              </div>
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxPopup>
+    </Combobox>
+  );
+}
 
 export function SettingsSheet({
   open,
   onOpenChange,
-  onExportAllCharts
+  onExportAllCharts,
+  loadCatalog = loadModelCatalog
 }: SettingsSheetProps): ReactElement {
   const { t, i18n } = useTranslation();
   const llm = useAppStore((state) => state.llm);
   const updateLlmField = useAppStore((state) => state.updateLlmField);
   const patternCount = useAppStore((state) => state.library.patterns.length);
 
+  const [catalog, setCatalog] = useState<ModelCatalog>(fallbackModelCatalog);
   const [showKey, setShowKey] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<LlmConnectionTestResult | null>(null);
 
-  const activeLanguage = i18n.resolvedLanguage?.startsWith("zh") ? "zh" : "en";
-  const providerPreset = detectLlmProviderPreset(llm.baseURL);
-
-  function handleProviderChange(next: LlmProviderPreset): void {
-    setTestResult(null);
-    if (next === "bigmodel") {
-      updateLlmField({
-        baseURL: defaultLlmSettings.baseURL,
-        model: defaultLlmSettings.model
-      });
+  useEffect(() => {
+    if (!open) {
       return;
     }
-    if (detectLlmProviderPreset(llm.baseURL) === "bigmodel") {
-      updateLlmField({ baseURL: "https://api.openai.com/v1/" });
+    let cancelled = false;
+    void loadCatalog()
+      .then((loaded) => {
+        if (!cancelled && loaded.providers.length > 0) {
+          setCatalog(loaded);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [loadCatalog, open]);
+
+  const activeLanguage = i18n.resolvedLanguage?.startsWith("zh") ? "zh" : "en";
+  const activeProvider = useMemo(() => resolveCatalogProvider(catalog, llm), [catalog, llm]);
+  const activeProviderValue = activeProvider?.id ?? CUSTOM_PROVIDER_ID;
+
+  const providerOptions = useMemo<PickerOption[]>(
+    () => [
+      {
+        key: CUSTOM_PROVIDER_ID,
+        value: CUSTOM_PROVIDER_ID,
+        label: t("settings.providerCustom"),
+        keywords: ["custom", "endpoint", "自定义"]
+      },
+      ...catalog.providers.map((provider) => ({
+        key: provider.id,
+        value: provider.id,
+        label: provider.name,
+        detail: provider.id,
+        keywords: PROVIDER_SEARCH_ALIASES[provider.id]
+      }))
+    ],
+    [catalog, t]
+  );
+
+  const modelOptions = useMemo<PickerOption[]>(() => {
+    if (activeProvider === undefined) {
+      return [];
     }
+    return activeProvider.models.map((model) => ({
+      key: model.id,
+      value: model.id,
+      label: model.name,
+      detail: model.id
+    }));
+  }, [activeProvider]);
+
+  const formatCustomModelLabel = useCallback(
+    (query: string) => t("settings.useCustomModel", { model: query }),
+    [t]
+  );
+
+  function handleProviderChange(providerId: string): void {
+    setTestResult(null);
+    updateLlmField(selectCatalogProvider(catalog, providerId, llm));
+  }
+
+  function handleModelChange(modelId: string): void {
+    setTestResult(null);
+    updateLlmField(selectCatalogModel(activeProvider, modelId, llm));
   }
 
   async function handleTestConnection(): Promise<void> {
@@ -101,11 +343,6 @@ export function SettingsSheet({
             : t("settings.testNetworkError");
     return <span className="text-[11px] text-destructive">{text}</span>;
   }
-
-  const providerLabel =
-    providerPreset === "bigmodel"
-      ? t("settings.providerBigModel")
-      : t("settings.providerCustom");
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -143,23 +380,16 @@ export function SettingsSheet({
 
           <PanelSection title={t("settings.agent")}>
             <Field>
-              <FieldLabel>{t("settings.provider")}</FieldLabel>
-              <Select
-                value={providerPreset}
-                onValueChange={(value) => {
-                  if (value === "bigmodel" || value === "custom") {
-                    handleProviderChange(value);
-                  }
-                }}
-              >
-                <SelectTrigger aria-label={t("settings.provider")}>
-                  <SelectValue>{providerLabel}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup>
-                  <SelectItem value="bigmodel">{t("settings.providerBigModel")}</SelectItem>
-                  <SelectItem value="custom">{t("settings.providerCustom")}</SelectItem>
-                </SelectPopup>
-              </Select>
+              <FieldLabel htmlFor="settings-llm-provider">{t("settings.provider")}</FieldLabel>
+              <CatalogCombobox
+                ariaLabel={t("settings.provider")}
+                emptyText={t("settings.noMatchingProviders")}
+                id="settings-llm-provider"
+                options={providerOptions}
+                searchPlaceholder={t("settings.searchProviders")}
+                value={activeProviderValue}
+                onValueChange={handleProviderChange}
+              />
             </Field>
 
             <Field>
@@ -170,22 +400,38 @@ export function SettingsSheet({
                 value={llm.baseURL}
                 onChange={(event) => {
                   setTestResult(null);
-                  updateLlmField({ baseURL: event.currentTarget.value });
+                  updateLlmField(updateCatalogBaseURL(catalog, event.currentTarget.value));
                 }}
               />
             </Field>
 
             <Field>
               <FieldLabel htmlFor="settings-llm-model">{t("settings.model")}</FieldLabel>
-              <Input
-                className="font-mono"
-                id="settings-llm-model"
-                value={llm.model}
-                onChange={(event) => {
-                  setTestResult(null);
-                  updateLlmField({ model: event.currentTarget.value });
-                }}
-              />
+              {activeProvider !== undefined ? (
+                <CatalogCombobox
+                  allowCustomValue
+                  ariaLabel={t("settings.model")}
+                  displayValue={llm.model}
+                  emptyText={t("settings.noMatchingModels")}
+                  formatCustomLabel={formatCustomModelLabel}
+                  id="settings-llm-model"
+                  options={modelOptions}
+                  searchPlaceholder={t("settings.searchModels")}
+                  value={llm.model}
+                  valueClassName="font-mono"
+                  onValueChange={handleModelChange}
+                />
+              ) : (
+                <Input
+                  className="font-mono"
+                  id="settings-llm-model"
+                  value={llm.model}
+                  onChange={(event) => {
+                    setTestResult(null);
+                    updateLlmField({ model: event.currentTarget.value });
+                  }}
+                />
+              )}
             </Field>
 
             <Field>
