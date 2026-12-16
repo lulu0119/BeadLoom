@@ -7,6 +7,7 @@ import {
   drawPatternCanvas,
   shouldShowBeadCodes
 } from "./pattern-editor-utils";
+import { getCanvasCursorValue } from "./tool-cursors";
 
 describe("drawPatternCanvas", () => {
   afterEach(() => {
@@ -53,6 +54,23 @@ describe("drawPatternCanvas", () => {
       maxRow: 5,
       count: 2
     });
+  });
+
+  it("builds distinct SVG cursors for each tool and reflects active color and panning state", () => {
+    const pencilRed = getCanvasCursorValue("pencil", { colorHex: "#FC283C" });
+    const pencilGreen = getCanvasCursorValue("pencil", { colorHex: "#1C9C4F" });
+    const eraser = getCanvasCursorValue("eraser");
+    const eyedropper = getCanvasCursorValue("eyedropper");
+    const bucket = getCanvasCursorValue("paintBucket", { colorHex: "#FC283C" });
+    const line = getCanvasCursorValue("line", { colorHex: "#FC283C" });
+    const hand = getCanvasCursorValue("hand", { panning: false });
+    const handDragging = getCanvasCursorValue("hand", { panning: true });
+
+    const distinct = new Set([pencilRed, pencilGreen, eraser, eyedropper, bucket, line, hand, handDragging]);
+    expect(distinct.size).toBe(8);
+    expect(pencilRed).toContain("4 24, crosshair");
+    expect(hand).toContain("14 14, grab");
+    expect(handDragging).toContain("14 14, grabbing");
   });
 });
 

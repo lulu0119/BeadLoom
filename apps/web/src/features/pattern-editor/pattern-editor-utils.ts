@@ -68,7 +68,3 @@ const toolIcons: Record<EditorTool, LucideIcon> = {
 export function getToolIcon(tool: EditorTool): LucideIcon {
   return toolIcons[tool];
 }
-
-export function getCanvasCursorClassName(activeTool: EditorTool): string {
-  return activeTool === "hand" ? "cursor-grab" : "cursor-crosshair";
-}

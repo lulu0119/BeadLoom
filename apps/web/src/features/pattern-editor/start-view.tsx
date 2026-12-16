@@ -36,6 +36,7 @@ import {
 } from "@beadloom/ui";
 import { publicPath } from "../../../base-path";
 import { DEFAULT_CHART_SIZE, parseChartDimension } from "./chart-size";
+import { getCanvasCursorValue } from "./tool-cursors";
 
 const BLANK_PRESETS: readonly number[] = [32, 48, 64];
 const PEGBOARD_STEP = 24;
@@ -192,6 +193,7 @@ export function StartView({
   const seededRef = useRef(false);
 
   const activeColor = PALETTE_BY_CODE.get(activeCode) ?? SANDBOX_SWATCHES[0];
+  const sandboxCursor = getCanvasCursorValue(sandboxTool, { colorHex: activeColor.hex });
 
   useEffect(() => {
     const container = containerRef.current;
@@ -361,8 +363,9 @@ export function StartView({
     >
       <canvas
         aria-hidden="true"
-        className="absolute inset-0 size-full cursor-crosshair touch-none bg-background text-border-strong"
+        className="absolute inset-0 size-full touch-none bg-background text-border-strong"
         ref={canvasRef}
+        style={{ cursor: sandboxCursor }}
         onPointerCancel={handleCanvasPointerUp}
         onPointerDown={handleCanvasPointerDown}
         onPointerMove={handleCanvasPointerMove}

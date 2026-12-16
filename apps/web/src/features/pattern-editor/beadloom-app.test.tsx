@@ -106,11 +106,14 @@ describe("BeadLoom Figma UI3 shell", () => {
     renderApp();
     await enterBlankChart();
 
-    expect(screen.getByLabelText(/editable bead pattern/i)).toHaveClass("cursor-crosshair");
+    const canvas = screen.getByLabelText(/editable bead pattern/i);
+    expect(canvas).toHaveAttribute("data-cursor-tool", "pencil");
+    expect(canvas.style.cursor).toContain("data:image/svg+xml");
     expect(screen.getByRole("button", { name: /^pencil$/i })).toHaveAttribute("aria-current", "true");
 
     await user.click(screen.getByRole("button", { name: /paint bucket/i }));
     expect(screen.getByRole("button", { name: /paint bucket/i })).toHaveAttribute("aria-current", "true");
+    expect(canvas).toHaveAttribute("data-cursor-tool", "paintBucket");
   });
 
   it("paints with bucket fill and updates used colors in the left panel", async () => {

@@ -86,12 +86,12 @@ import {
   computeFitZoom,
   createCanvasLayout,
   drawPatternCanvas,
-  getCanvasCursorClassName,
   getToolIcon,
   stepChartZoom,
   type BeadCodeMode,
   type EditorTool
 } from "./pattern-editor-utils";
+import { getCanvasCursorValue } from "./tool-cursors";
 
 const EDITOR_TOOLS: readonly { id: EditorTool; shortcut: string }[] = [
   { id: "hand", shortcut: "H" },
@@ -184,6 +184,7 @@ export function EditorWorkspace({
 
   const [hoveredCell, setHoveredCell] = useState<PatternPoint | null>(null);
   const [spacePressed, setSpacePressed] = useState(false);
+  const [isPanning, setIsPanning] = useState(false);
   const [quickPaletteOpen, setQuickPaletteOpen] = useState(false);
   const [titleEdit, setTitleEdit] = useState<{ recordId: string; draft: string } | null>(null);
   const [stageSize, setStageSize] = useState<{ width: number; height: number }>({
@@ -403,6 +404,7 @@ export function EditorWorkspace({
         originX: panOffset.x,
         originY: panOffset.y
       };
+      setIsPanning(true);
       try {
         event.currentTarget.setPointerCapture(event.pointerId);
       } catch {
@@ -510,6 +512,20 @@ export function EditorWorkspace({
     }
   }
 
+  function finishPanDrag(event: React.PointerEvent<HTMLCanvasElement>): boolean {
+    if (panDragRef.current === null || panDragRef.current.pointerId !== event.pointerId) {
+      return false;
+    }
+    panDragRef.current = null;
+    setIsPanning(false);
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      void 0;
+    }
+    return true;
+  }
+
   function finishDragStroke(event: React.PointerEvent<HTMLCanvasElement>): void {
     if (!dragStrokeActiveRef.current) {
       return;
@@ -531,16 +547,15 @@ export function EditorWorkspace({
     }
   }
 
+  function handleCanvasPointerCancel(event: React.PointerEvent<HTMLCanvasElement>): void {
+    finishPanDrag(event);
+    finishDragStroke(event);
+  }
+
   function handleCanvasPointerUp(event: React.PointerEvent<HTMLCanvasElement>): void {
     finishDragStroke(event);
 
-    if (panDragRef.current !== null && panDragRef.current.pointerId === event.pointerId) {
-      panDragRef.current = null;
-      try {
-        event.currentTarget.releasePointerCapture(event.pointerId);
-      } catch {
-        void 0;
-      }
+    if (finishPanDrag(event)) {
       return;
     }
 
@@ -595,7 +610,11 @@ export function EditorWorkspace({
   const canUndo = (pattern.history?.past.length ?? 0) > 0;
   const canRedo = (pattern.history?.future.length ?? 0) > 0;
   const zoomLabel = zoomMode === "fit" ? t("workspace.zoomFit") : `${Math.round(effectiveZoom * 100)}%`;
-  const cursorClass = spacePressed ? "cursor-grab" : getCanvasCursorClassName(activeTool);
+  const effectiveCursorTool: EditorTool = spacePressed ? "hand" : activeTool;
+  const canvasCursor = getCanvasCursorValue(effectiveCursorTool, {
+    colorHex: activeColorHex,
+    panning: isPanning
+  });
 
   const beadCodeLabel =
     beadCodeMode === "always"
@@ -953,6 +972,7 @@ export function EditorWorkspace({
             : "inset-x-0 top-12 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))]"
         )}
         ref={stageRef}
+        style={effectiveCursorTool === "hand" ? { cursor: canvasCursor } : undefined}
         onWheel={handleStageWheel}
       >
         {isDesktop && hoveredCell !== null ? (
@@ -981,12 +1001,17 @@ export function EditorWorkspace({
         >
           <canvas
             aria-label={t("workspace.editableBeadPattern")}
-            className={cn("block bg-surface shadow-canvas max-md:touch-none", cursorClass)}
+            className="block bg-surface shadow-canvas max-md:touch-none"
+            data-cursor-tool={effectiveCursorTool}
             ref={canvasRef}
-            style={{ width: canvasLayout.width, height: canvasLayout.height }}
+            style={{
+              width: canvasLayout.width,
+              height: canvasLayout.height,
+              cursor: canvasCursor
+            }}
             onClick={handleCanvasClick}
-            onLostPointerCapture={finishDragStroke}
-            onPointerCancel={finishDragStroke}
+            onLostPointerCapture={handleCanvasPointerCancel}
+            onPointerCancel={handleCanvasPointerCancel}
             onPointerDown={handleCanvasPointerDown}
             onPointerLeave={() => setHoveredCell(null)}
             onPointerMove={handleCanvasPointerMove}
