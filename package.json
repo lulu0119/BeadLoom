@@ -20,7 +20,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@xsai/generate-text": "0.4.4",
+    "@xsai/generate-text": "0.5.1",
     "jpeg-js": "^0.4.4",
     "jsdom": "^27.4.0",
     "typescript": "^5.9.3",
